@@ -1,5 +1,5 @@
 begin;
-select plan(19);
+select plan(24);
 
 -- rls_on_all
 select is(
@@ -33,6 +33,14 @@ select throws_ok($$insert into auth.users (id, email, raw_user_meta_data) values
   'P0001', 'bad_input', 'empty name rejected');
 select throws_ok($$insert into auth.users (id, email, raw_user_meta_data) values (gen_random_uuid(), 'r4@x.com', '{"display_name":"123456789012345678901"}')$$,
   'P0001', 'bad_input', '21-char name rejected');
+select throws_ok($$insert into auth.users (id, email, raw_user_meta_data) values (gen_random_uuid(), 'r6@x.com', '{"display_name":"admin\u0009"}')$$,
+  'P0001', 'bad_input', 'reserved: admin + tab');
+select throws_ok($$insert into auth.users (id, email, raw_user_meta_data) values (gen_random_uuid(), 'r7@x.com', '{"display_name":"　관리자"}')$$,
+  'P0001', 'bad_input', 'reserved: ideographic space + 관리자');
+select throws_ok($$insert into auth.users (id, email, raw_user_meta_data) values (gen_random_uuid(), 'r8@x.com', '{"display_name":"ａｄｍｉｎ"}')$$,
+  'P0001', 'bad_input', 'reserved: full-width admin');
+select throws_ok($$insert into auth.users (id, email, raw_user_meta_data) values (gen_random_uuid(), 'r9@x.com', '{"display_name":"\u000a"}')$$,
+  'P0001', 'bad_input', 'newline-only name rejected');
 select lives_ok($$insert into auth.users (id, email, raw_user_meta_data) values (gen_random_uuid(), 'r5@x.com', '{"display_name":"12345678901234567890"}')$$,
   '20-char name ok');
 select ok(public.is_reserved_name('운영자') and public.is_reserved_name(' ADMINISTRATOR ') and not public.is_reserved_name('눈사람'), 'is_reserved_name');
@@ -66,6 +74,11 @@ set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","r
 select is(public.is_admin(), false, 'is_admin false when admin_email null');
 set local request.jwt.claims = '{}';
 select is(public.is_admin(), false, 'is_admin false when no caller');
+
+-- anon cannot execute is_admin
+set local role anon;
+select throws_ok('select public.is_admin()', '42501', null, 'anon cannot execute is_admin');
+reset role;
 
 -- seed
 select is((select max_uploads_total from public.app_config), 200000, 'seed max_uploads_total');

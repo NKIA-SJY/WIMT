@@ -93,11 +93,14 @@ alter table public.lookup_failures enable row level security;
 
 revoke all on all tables in schema public from anon, authenticated;
 alter default privileges in schema public revoke all on tables from anon, authenticated;
+alter default privileges in schema public revoke all on sequences from anon, authenticated;
+alter default privileges in schema public revoke execute on functions from public, anon, authenticated;
 
 -- Helpers
 create function public.is_reserved_name(p_name text) returns boolean
 language sql immutable security definer set search_path = ''
-as $$ select lower(btrim(p_name)) in ('admin', 'administrator', '관리자', '운영자') $$;
+as $$ select lower(btrim(normalize(p_name, nfkc), E' 	
+　​﻿')) in ('admin', 'administrator', '관리자', '운영자') $$;
 
 create function public.is_admin() returns boolean
 language sql stable security definer set search_path = ''
@@ -112,9 +115,10 @@ $$;
 create function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
-declare v_name text := btrim(new.raw_user_meta_data ->> 'display_name');
+declare v_name text := btrim(normalize(new.raw_user_meta_data ->> 'display_name', nfkc), E' 	
+　​﻿');
 begin
-  if v_name is null or char_length(v_name) not between 1 and 20 or public.is_reserved_name(v_name) then
+  if v_name is null or char_length(v_name) not between 1 and 20 or v_name ~ '[[:cntrl:]]' or public.is_reserved_name(v_name) then
     raise exception 'bad_input';
   end if;
   insert into public.profiles (user_id, display_name) values (new.id, v_name);
@@ -125,5 +129,5 @@ create trigger on_auth_user_created after insert on auth.users
 for each row execute function public.handle_new_user();
 
 revoke execute on function public.is_reserved_name(text), public.is_admin(),
-  public.new_share_key(), public.handle_new_user() from public, anon;
+  public.new_share_key(), public.handle_new_user() from public, anon, authenticated;
 grant execute on function public.is_admin() to authenticated;
