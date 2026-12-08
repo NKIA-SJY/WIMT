@@ -19,7 +19,7 @@ function Body({ tree, onCopy }: { tree: Tree; onCopy: () => Promise<string> }) {
 
   useEffect(() => {
     let live = true, made = ''
-    setBlob(null); setUrl(''); setErr('')
+    setBlob(null); setUrl(''); setErr(''); setManual(false)
     renderStory(tree).then((b) => {
       if (!live) return
       made = URL.createObjectURL(b); setBlob(b); setUrl(made)
@@ -53,7 +53,7 @@ function Body({ tree, onCopy }: { tree: Tree; onCopy: () => Promise<string> }) {
       )}
       {url && !manual && <button type="button" className="btn" onClick={go}>공유하기 · 저장하기</button>}
       {manual && <button type="button" className="btn" onClick={async () => setStatus(await onCopy())}>링크 복사</button>}
-      <p className="msg" role="status">{status}</p>
+      {status && <p className="msg" role="status">{status}</p>}
     </>
   )
 }

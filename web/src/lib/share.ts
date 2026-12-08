@@ -21,7 +21,10 @@ export function fitName(name: string, suffix: string, maxW: number, measure: (si
   return { text: chars.slice(0, n).join('') + '…' + suffix, size: min }
 }
 
-const withTimeout = <T,>(p: Promise<T>, ms: number, dflt: T) => Promise.race([p, new Promise<T>((r) => setTimeout(() => r(dflt), ms))])
+function withTimeout<T>(p: Promise<T>, ms: number, dflt: T): Promise<T> {
+  let id = 0
+  return Promise.race([p, new Promise<T>((r) => { id = window.setTimeout(() => r(dflt), ms) })]).finally(() => clearTimeout(id))
+}
 
 function loadImg(src: string, cross: boolean): Promise<HTMLImageElement | null> {
   return withTimeout(new Promise<HTMLImageElement | null>((resolve) => {
@@ -40,7 +43,7 @@ export async function renderStory(tree: Tree): Promise<Blob> {
   const sub = '12월 25일에 열려요'
   const fonts = ['72px "Black Han Sans"', '48px Pretendard', '90px Bayon']
   const texts = [name + suffix, sub, "What's In My Tree"]
-  await withTimeout(Promise.all(fonts.map((f, i) => document.fonts.load(f, texts[i]))), 3000, [])
+  await withTimeout(Promise.all(fonts.map((f, i) => document.fonts.load(f, texts[i]))).catch(() => []), 3000, []) // a failed font degrades to the fallback face
 
   const [bg, mask, ink, orns] = await Promise.all([
     loadImg('/bg/bg-winter-mobile.webp', false),
@@ -49,6 +52,7 @@ export async function renderStory(tree: Tree): Promise<Blob> {
     Promise.all(tree.decorations.map(async (d) => (await loadImg(imageUrl(d.image_key), true)) ?? (await loadImg(FALLBACK, true)))),
   ])
 
+  if (!mask || !ink) throw new ApiError('unknown') // the tree itself is essential: let the UI offer a retry
   const c = Object.assign(document.createElement('canvas'), { width: W, height: H })
   const g = c.getContext('2d')!
   g.fillStyle = '#FDFAF5'; g.fillRect(0, 0, W, H)
@@ -66,7 +70,7 @@ export async function renderStory(tree: Tree): Promise<Blob> {
   const ar = ASPECT[tree.shape]
   const th = Math.min(bandH, (W - 80) / ar), tw = th * ar
   const tx = (W - tw) / 2, ty = bandTop + (bandH - th) / 2
-  if (mask) {
+  {
     const o = Object.assign(document.createElement('canvas'), { width: Math.round(tw), height: Math.round(th) })
     const og = o.getContext('2d')!
     og.drawImage(mask, 0, 0, o.width, o.height)
@@ -74,8 +78,9 @@ export async function renderStory(tree: Tree): Promise<Blob> {
     og.fillStyle = COLORS.find((x) => x.id === tree.color)!.hex
     og.fillRect(0, 0, o.width, o.height)
     g.drawImage(o, tx, ty)
+    o.width = o.height = 0
   }
-  if (ink) g.drawImage(ink, tx, ty, tw, th)
+  g.drawImage(ink, tx, ty, tw, th)
   const s = ornamentSize(tw, tree.decorations.length)
   tree.decorations.forEach((d, i) => { const im = orns[i]; if (im) g.drawImage(im, tx + d.x * tw - s / 2, ty + d.y * th - s / 2, s, s) })
 
@@ -93,6 +98,7 @@ export async function renderStory(tree: Tree): Promise<Blob> {
   g.fillText(sub, W / 2, 1450 + 80)
 
   const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/png'))
+  c.width = c.height = 0 // iOS Safari caps canvas memory; the modal can reopen repeatedly
   if (!blob) throw new ApiError('unknown')
   return blob
 }
