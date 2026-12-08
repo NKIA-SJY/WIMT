@@ -27,3 +27,6 @@ it.each([...codes])('has a Korean message for %s', (code) => {
 it('falls back for unknown codes', () => {
   expect(messageFor('zzz')).toBe('잠시 후 다시 시도해 주세요')
 })
+it('has the client-only bad_photo message', () => {
+  expect(messageFor('bad_photo')).toBe('이 사진은 열 수 없어요. JPG나 PNG로 다시 골라 주세요')
+})

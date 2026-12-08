@@ -10,7 +10,7 @@ type Props = {
   color: Color
   decorations: { id: string; image_key: string; x: number; y: number }[]
   onOrnamentTap?: (id: string) => void
-  placing?: { image_key: string; onPlace: (x: number, y: number) => void }
+  placing?: { image_key: string; src?: string; onPlace: (x: number, y: number) => void }
 }
 type Pt = { x: number; y: number }
 const TAP_SLOP = 6 // px a finger may drift and still count as a tap
@@ -134,7 +134,7 @@ export default function TreeView({ shape, color, decorations, onOrnamentTap, pla
           })}
           {placing && pend && (
             <div className="orn orn--pending" style={{ left: `${pend.x * 100}%`, top: `${pend.y * 100}%` }}>
-              <Ornament imageKey={placing.image_key} />
+              <Ornament imageKey={placing.image_key} src={placing.src} />
             </div>
           )}
         </div>

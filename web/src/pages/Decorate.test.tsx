@@ -14,11 +14,19 @@ const base = {
 const getTreeByKey = vi.fn()
 const getMyTree = vi.fn()
 const sendDecoration = vi.fn()
+const uploadImage = vi.fn()
 vi.mock('../lib/api', () => ({
   getTreeByKey: (k: string) => getTreeByKey(k),
   getMyTree: () => getMyTree(),
   sendDecoration: (a: unknown) => sendDecoration(a),
+  uploadImage: (b: Blob) => uploadImage(b),
   ApiError: class extends Error { code: string; constructor(c: string) { super(c); this.code = c } },
+}))
+// The photo fitting needs canvas and createImageBitmap, which jsdom lacks: a stub hands over a finished Blob.
+vi.mock('../components/FramePhoto', () => ({
+  default: (p: { onReady: (b: Blob) => void; onNext: () => void; onBack: () => void }) => (
+    <div id="fp"><button id="fp-ready" onClick={() => { p.onReady(new Blob(['x'], { type: 'image/webp' })); p.onNext() }}>사진 완성</button>
+      <button onClick={p.onBack}>이전</button></div>),
 }))
 // The real TreeView needs a mask canvas; here a button stands in for a tap on the tree.
 vi.mock('../components/TreeView', () => ({
@@ -69,6 +77,8 @@ beforeEach(() => {
   getTreeByKey.mockReset().mockResolvedValue(base)
   getMyTree.mockReset().mockResolvedValue(null)
   sendDecoration.mockReset().mockResolvedValue('id')
+  uploadImage.mockReset().mockResolvedValue("u_" + "a".repeat(22))
+  URL.createObjectURL = vi.fn(() => "blob:preview"); URL.revokeObjectURL = vi.fn()
 })
 afterEach(() => { act(() => root.unmount()); host.remove() })
 
@@ -76,7 +86,8 @@ it('preset grid has named radios; 다음 needs a choice', async () => {
   await mount()
   expect(host.querySelectorAll('input[type=radio]').length).toBe(8)
   expect(host.textContent).toContain('지팡이 사탕')
-  expect(host.textContent).not.toContain('틀')
+  expect(host.textContent).toContain("틀 고르기")
+  expect(host.textContent).not.toContain("틀 그리기")
   expect(btn('다음').disabled).toBe(true)
 })
 
@@ -188,4 +199,56 @@ it('over-limit announces a status message; under the limit it is empty', async (
   expect(host.querySelector('p[role="status"]')!.textContent).toBe('1000자를 넘었어요')
   await type(ta(), 'a')
   expect(host.querySelector('p[role="status"]')!.textContent).toBe('')
+})
+
+const UKEY = 'u_' + 'a'.repeat(22)
+async function toFramePlace() {
+  await mount()
+  await click(btn('틀 고르기'))
+  await click(host.querySelector('#fp-ready')!)
+  await type(nameInput(), '수진'); await type(ta(), '안녕')
+  await click(btn('다음'))
+  await click(host.querySelector('#tap')!)
+}
+
+it('frame: uploads once at send time; a failed send retries with the same key, no second upload', async () => {
+  sendDecoration.mockRejectedValueOnce(new ApiError('daily_limit'))
+  await toFramePlace()
+  expect(uploadImage).not.toHaveBeenCalled()
+  await click(btn('여기에 달기'))
+  expect(host.querySelector('[role="alert"]')!.textContent).toContain('오늘 보낼 수 있는 장식을 모두 사용했어요')
+  expect(JSON.parse(sessionStorage.getItem(`decorate-draft:${KEY}`)!).uploadKey).toBe(UKEY)
+  await click(btn('여기에 달기'))
+  expect(uploadImage).toHaveBeenCalledTimes(1)
+  expect(sendDecoration).toHaveBeenCalledTimes(2)
+  expect(sendDecoration.mock.calls.map((c) => [c[0].kind, c[0].imageKey])).toEqual([['frame', UKEY], ['frame', UKEY]])
+  expect(host.textContent).toContain('장식을 달았어요!')
+})
+
+it('frame: double tap during the upload starts one upload', async () => {
+  let done!: (k: string) => void
+  uploadImage.mockReturnValue(new Promise<string>((r) => { done = r }))
+  await toFramePlace()
+  const go = btn('여기에 달기')
+  await act(async () => { go.click(); go.click() })
+  expect(uploadImage).toHaveBeenCalledTimes(1)
+  expect(btn('다는 중…').disabled).toBe(true)
+  await act(async () => { done(UKEY) }); await flush()
+  expect(sendDecoration).toHaveBeenCalledTimes(1)
+})
+
+it('frame: a failed upload shows its message and retries the upload', async () => {
+  uploadImage.mockRejectedValueOnce(new ApiError('upload_limit'))
+  await toFramePlace()
+  await click(btn('여기에 달기'))
+  expect(host.querySelector('[role="alert"]')!.textContent).toContain('오늘 올릴 수 있는 이미지 수를 넘었어요')
+  expect(sendDecoration).not.toHaveBeenCalled()
+  await click(btn('여기에 달기'))
+  expect(uploadImage).toHaveBeenCalledTimes(2)
+  expect(sendDecoration).toHaveBeenCalledTimes(1)
+})
+
+it('frame step after a reload (blob gone) asks for the photo again instead of skipping ahead', async () => {
+  await mount({ step: 'letter' })
+  expect(host.querySelector('h1')!.textContent).toBe('어떤 장식을 달까요?')
 })

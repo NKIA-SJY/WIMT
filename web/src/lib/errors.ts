@@ -17,6 +17,7 @@ const MESSAGES: Record<string, string> = {
   upload_limit: '오늘 올릴 수 있는 이미지 수를 넘었어요',
   storage_full: '저장 공간이 가득 찼어요',
   storage_error: '이미지를 저장하지 못했어요. 다시 시도해 주세요',
+  bad_photo: '이 사진은 열 수 없어요. JPG나 PNG로 다시 골라 주세요',
   not_open: '아직 편지를 열 수 없어요',
 }
 
