@@ -51,7 +51,12 @@
 .swatch:has(input:checked) { box-shadow: 0 0 0 3px var(--c-surface), 0 0 0 5px var(--c-primary); }
 .swatch:has(input:checked) .swatch__dot { transform: scale(1.05); }
 .swatch__name { margin: 4px 0 0; font-size: 13px; font-weight: 600; }
-.setup__preview { flex: 1; min-height: 280px; height: 38svh; position: relative; }
+.setup__preview { flex: 1; min-height: 180px; height: 38svh; position: relative; }
+/* Phones: the button must stay reachable above browser toolbars, and a drag on the preview must scroll the page. */
+.setup__preview .tv { touch-action: pan-y; }
+@media (max-width: 899px) {
+  .setup > .btn { position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 1; box-shadow: 0 0 0 8px rgb(253 250 245 / .9); }
+}
 @media (min-width: 900px) {
   .setup { max-width: 1240px; display: grid; grid-template-columns: minmax(320px, 440px) minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr; column-gap: 56px; align-content: start; }
   .setup > .auth__brand, .setup > .setup__title { grid-column: 1 / -1; }
