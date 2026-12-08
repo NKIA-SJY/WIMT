@@ -1,0 +1,29 @@
+:root {
+  --c-primary: #E33529;
+  --c-primary-pressed: #C62B20;
+  --c-surface: #FDFAF5;
+  --c-ink: #1A1A1A;
+  --c-ice: #AFD8FB;
+  --c-on-primary: #FFFFFF;
+
+  --gutter: clamp(20px, 3vw, 56px);
+  --nav-gap: clamp(20px, 2.6vw, 56px);
+  --icon-gap: clamp(10px, 1vw, 16px);
+  --r-tab: 0 0 clamp(20px, 2.4vw, 40px) clamp(20px, 2.4vw, 40px);
+  --r-full: 9999px;
+
+  --ease: cubic-bezier(.4, 0, .2, 1);
+  --t-fast: 0.2s;
+  --t-base: 0.45s;
+  --t-slow: 1s;
+
+  --f-display: 'Bayon', 'Black Han Sans', sans-serif;
+  --f-body: 'Inter Tight', 'Pretendard', system-ui, sans-serif;
+  --f-ko: 'Pretendard', 'Inter Tight', system-ui, sans-serif;
+  --f-ko-display: 'Black Han Sans', 'Bayon', sans-serif;
+
+  --fs-display: clamp(88px, 13vw, 260px);
+  --fs-display-sm: clamp(56px, 7vw, 128px);
+  --fs-nav: clamp(14px, 1.2vw, 20px);
+  --fs-caption: clamp(13px, 1.15vw, 19px);
+}

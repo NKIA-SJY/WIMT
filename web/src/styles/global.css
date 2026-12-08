@@ -1,0 +1,12 @@
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { min-height: 100%; margin: 0; }
+body {
+  background: var(--c-surface);
+  color: var(--c-ink);
+  font: 500 16px/1.5 var(--f-ko);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--c-primary); text-decoration: none; transition: opacity var(--t-fast) var(--ease); }
+a:hover { opacity: .6; }
+button { font: inherit; }
+:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }

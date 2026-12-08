@@ -1,0 +1,14 @@
+import { expect, it } from 'vitest'
+import { remainingMs } from './countdown'
+
+const server = '2026-12-24T12:00:00Z'
+const target = '2026-12-25T00:00:00Z'
+const fetchedAt = Date.parse('2026-12-24T12:00:00Z')
+
+it('uses server time even when the local clock is 3h fast', () => {
+  const skew = 3 * 3600_000
+  expect(remainingMs(server, fetchedAt + skew, target, fetchedAt + skew + 1000)).toBe(12 * 3600_000 - 1000)
+})
+it('is 0 once passed', () => {
+  expect(remainingMs(server, fetchedAt, target, fetchedAt + 48 * 3600_000)).toBe(0)
+})
