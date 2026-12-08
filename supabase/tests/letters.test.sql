@@ -1,5 +1,5 @@
 begin;
-select plan(15);
+select plan(17);
 
 -- a1 owner, b1 sender, e1 other, aa admin (own tree)
 insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
@@ -52,6 +52,16 @@ select ok(not exists (select 1 from public.get_sent_letters() where recipient_na
 select is((select recipient_name from public.get_sent_letters() where image_key = 'preset-01'), '주인', 'sent: recipient_name is owner display_name');
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000e1","role":"authenticated"}';
 select is((select count(*)::int from public.get_sent_letters()), 0, 'sender_cannot_see_others_sent');
+
+-- banned users can still read
+reset role;
+update public.profiles set is_banned = true where user_id in
+  ('00000000-0000-0000-0000-0000000000a1','00000000-0000-0000-0000-0000000000b1');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select is((select count(*)::int from public.get_my_letters()), 1, 'banned_owner_can_read');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
+select is((select count(*)::int from public.get_sent_letters()), 3, 'banned_sender_can_read_sent');
 
 -- auth gates
 set local request.jwt.claims = '{}';

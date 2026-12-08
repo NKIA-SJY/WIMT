@@ -6,7 +6,7 @@ returns table (decoration_id uuid, sender_display_name text, body text, created_
 language plpgsql stable security definer set search_path = ''
 as $$
 begin
-  perform public.require_active_user();
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
   if now() < (select letters_open_at from public.app_config) then raise exception 'not_open'; end if;
   return query
     select l.decoration_id, l.sender_display_name, l.body, l.created_at
@@ -23,7 +23,7 @@ returns table (decoration_id uuid, image_key text, recipient_name text, body tex
 language plpgsql stable security definer set search_path = ''
 as $$
 begin
-  perform public.require_active_user();
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
   return query
     select l.decoration_id, d.image_key, p.display_name, l.body, l.created_at
     from public.letters l
