@@ -11,7 +11,13 @@ const tree = {
   server_now: '2026-12-24T00:00:00Z', decorations: [{ id: 'd1', image_key: 'preset-01', x: 0.5, y: 0.5, kind: 'preset' }],
 }
 const getMyTree = vi.fn()
-vi.mock('../lib/api', () => ({ getMyTree: () => getMyTree() }))
+const getMyLetters = vi.fn()
+const deleteDecoration = vi.fn()
+const reportDecoration = vi.fn()
+vi.mock('../lib/api', () => ({
+  getMyTree: () => getMyTree(), getMyLetters: () => getMyLetters(),
+  deleteDecoration: (id: string) => deleteDecoration(id), reportDecoration: (id: string, r: string) => reportDecoration(id, r),
+}))
 vi.mock('../lib/supabase', () => ({ supabase: { auth: { signOut: vi.fn() } } }))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -36,6 +42,9 @@ const btn = (text: string) => [...host.querySelectorAll('button')].find((b) => b
 
 beforeEach(() => {
   getMyTree.mockReset().mockResolvedValue(tree)
+  getMyLetters.mockReset().mockResolvedValue([{ decoration_id: 'd1', sender_display_name: '민수', body: '<b>굵게</b>\n둘째 줄', created_at: '2026-12-20T00:00:00Z' }])
+  deleteDecoration.mockReset().mockResolvedValue(undefined)
+  reportDecoration.mockReset().mockResolvedValue(undefined)
   // jsdom has no <dialog> modal support.
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', '') }
   HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); this.dispatchEvent(new Event('close')) }
@@ -90,9 +99,89 @@ it('ornament tap before server-side open shows the locked modal even if the devi
   expect(open.querySelector('h2')!.textContent).toBe('12월 25일에 열려요')
 })
 
-it('after server open, tap shows the reading placeholder', async () => {
-  getMyTree.mockResolvedValue({ ...tree, server_now: '2026-12-26T00:00:00Z' })
+const OPEN = { ...tree, server_now: '2026-12-26T00:00:00Z' }
+const tapOrnament = async () => { click(host.querySelector('[data-id="d1"]')!); await flush(); await flush() }
+const setText = (el: HTMLTextAreaElement, v: string) => act(() => {
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(el, v)
+  el.dispatchEvent(new Event('input', { bubbles: true }))
+})
+
+it('after server open, fetches letters once across two taps and shows the letter as plain text', async () => {
+  getMyTree.mockResolvedValue(OPEN)
   await mount()
-  click(host.querySelector('[data-id="d1"]')!)
-  expect(host.querySelector('dialog[open] h2')!.textContent).toBe('편지 읽기는 곧 열려요')
+  await tapOrnament()
+  const card = host.querySelector('dialog[open]')!
+  expect(card.querySelector('h2')!.textContent).toBe('민수님의 편지')
+  const body = card.querySelector('.letter__body')!
+  expect(body.textContent).toBe('<b>굵게</b>\n둘째 줄')
+  expect(body.querySelector('b')).toBeNull()
+  click(btn('닫기')); await tapOrnament()
+  expect(getMyLetters).toHaveBeenCalledTimes(1)
+})
+
+it('letters fetch failure shows a Korean error and retries instead of caching', async () => {
+  getMyTree.mockResolvedValue(OPEN)
+  getMyLetters.mockRejectedValueOnce({ code: 'not_open' })
+  await mount()
+  await tapOrnament()
+  expect(host.querySelector('dialog[open] [role="alert"]')!.textContent).toBe('아직 편지를 열 수 없어요')
+  click(btn('다시 시도')); await flush(); await flush()
+  expect(host.querySelector('dialog[open] h2')!.textContent).toBe('민수님의 편지')
+})
+
+it('before open: locked modal offers 지우기/신고 and never fetches letters', async () => {
+  await mount()
+  await tapOrnament()
+  const d = host.querySelector('dialog[open]')!
+  expect(d.querySelector('h2')!.textContent).toBe('12월 25일에 열려요')
+  expect(btn('지우기')).toBeTruthy(); expect(btn('신고')).toBeTruthy()
+  expect(d.querySelector('.letter__body')).toBeNull()
+  expect(getMyLetters).not.toHaveBeenCalled()
+})
+
+it('delete: confirm, double click calls deleteDecoration once, ornament removed', async () => {
+  await mount()
+  await tapOrnament()
+  click(btn('지우기'))
+  const go = host.querySelector<HTMLButtonElement>('dialog[open] form button[type="submit"]')!
+  deleteDecoration.mockReturnValue(new Promise(() => {}))
+  click(go); click(go)
+  expect(deleteDecoration).toHaveBeenCalledTimes(1)
+  expect(deleteDecoration).toHaveBeenCalledWith('d1')
+  deleteDecoration.mockResolvedValue(undefined)
+})
+
+it('delete success removes the ornament and updates the count', async () => {
+  await mount()
+  await tapOrnament()
+  click(btn('지우기'))
+  await act(async () => { host.querySelector<HTMLFormElement>('dialog[open] form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
+  await flush()
+  expect(host.querySelector('[data-id="d1"]')).toBeNull()
+  expect(host.querySelector('.mailbox__count')!.textContent).toBe('0')
+})
+
+it('report: empty reason blocked, then reportDecoration(id, reason)', async () => {
+  await mount()
+  await tapOrnament()
+  click(btn('신고'))
+  const form = () => host.querySelector<HTMLFormElement>('dialog[open] form')!
+  const submit = () => act(async () => { form().dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
+  await submit()
+  expect(reportDecoration).not.toHaveBeenCalled()
+  expect(form().querySelector('[role="alert"]')!.textContent).toContain('1~200자')
+  setText(form().querySelector('textarea')!, '부적절해요')
+  await submit(); await flush()
+  expect(reportDecoration).toHaveBeenCalledWith('d1', '부적절해요')
+  expect(host.querySelector('[data-id="d1"]')).toBeNull()
+})
+
+it('after delete a confirmation modal is shown', async () => {
+  await mount()
+  await tapOrnament()
+  click(btn('지우기'))
+  await act(async () => { host.querySelector<HTMLFormElement>('dialog[open] form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
+  await flush()
+  expect(host.querySelector('dialog[open] h2')!.textContent).toBe('완료')
+  expect(host.querySelector('dialog[open]')!.textContent).toContain('장식을 지웠어요')
 })

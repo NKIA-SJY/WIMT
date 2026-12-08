@@ -6,6 +6,7 @@ import Decorate from './pages/Decorate'
 import Auth from './pages/Auth'
 import MyTree from './pages/MyTree'
 import Reset from './pages/Reset'
+import Sent from './pages/Sent'
 import Setup from './pages/Setup'
 import Verify from './pages/Verify'
 import VisitTree from './pages/VisitTree'
@@ -52,7 +53,7 @@ export default function App() {
         <Route path="/me" element={<RequireAuth><MyTree /></RequireAuth>} />
         <Route path="/t/:key" element={<VisitTree />} />
         <Route path="/t/:key/decorate" element={<RequireAuth><Decorate /></RequireAuth>} />
-        <Route path="/sent" element={guarded('sent')} />
+        <Route path="/sent" element={<RequireAuth><Sent /></RequireAuth>} />
         <Route path="/admin" element={guarded('admin')} />
         <Route path="/privacy" element={<Privacy />} />
       </Routes>

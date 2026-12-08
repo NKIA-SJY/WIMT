@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import LetterCard from '../components/LetterCard'
 import Menu from '../components/Menu'
 import Modal from '../components/Modal'
 import TreeView from '../components/TreeView'
@@ -11,7 +12,7 @@ import './pages.css'
 import './mytree.css'
 
 type Tree = NonNullable<MyTreeData>
-type Notice = null | 'locked' | 'soon-read' | 'soon-story' | 'soon-delete'
+type Notice = null | 'soon-story' | 'soon-delete'
 
 /** Clipboard API can be missing in in-app browsers: fall back to a hidden textarea. */
 async function copyText(text: string): Promise<boolean> {
@@ -34,6 +35,7 @@ export default function MyTree() {
   const [now, setNow] = useState(Date.now())
   const [menu, setMenu] = useState(false)
   const [notice, setNotice] = useState<Notice>(null)
+  const [target, setTarget] = useState<string | null>(null)
   const [other, setOther] = useState('')
   const [otherErr, setOtherErr] = useState('')
   const [copied, setCopied] = useState('')
@@ -75,7 +77,7 @@ export default function MyTree() {
 
   const left = remainingMs(tree.server_now, fetchedAt, tree.letters_open_at, now)
   const isOpen = left === 0
-  const openNotice = () => setNotice(isOpen ? 'soon-read' : 'locked')
+  const removed = (id: string) => setTree((t) => t && { ...t, count: t.count - 1, decorations: t.decorations.filter((d) => d.id !== id) })
 
   function goOther(e: React.FormEvent) {
     e.preventDefault()
@@ -103,9 +105,9 @@ export default function MyTree() {
         </button>
       </header>
       <div className="mytree__tree">
-        <TreeView shape={tree.shape} color={tree.color} decorations={tree.decorations} onOrnamentTap={openNotice} />
+        <TreeView shape={tree.shape} color={tree.color} decorations={tree.decorations} onOrnamentTap={setTarget} />
       </div>
-      <button className="mailbox" onClick={openNotice}>
+      <button className="mailbox" onClick={() => setTarget('list')}>
         <span className="mailbox__art">
           <img src="/mailbox.webp" alt="" width={64} height={64} draggable={false} />
           <span className="mailbox__count" aria-hidden="true">{tree.count}</span>
@@ -136,12 +138,7 @@ export default function MyTree() {
         <button className="link menu__delete" onClick={() => soon('soon-delete')}>회원 탈퇴</button>
       </Menu>
 
-      <Modal open={notice === 'locked'} onClose={() => setNotice(null)} title="12월 25일에 열려요">
-        <p>그때까지 남은 시간은 {formatRemaining(left)}이에요. 편지는 크리스마스에 한꺼번에 열려요.</p>
-      </Modal>
-      <Modal open={notice === 'soon-read'} onClose={() => setNotice(null)} title="편지 읽기는 곧 열려요">
-        <p>조금만 기다려 주세요.</p>
-      </Modal>
+      <LetterCard isOpen={isOpen} remaining={formatRemaining(left)} target={target} onTarget={setTarget} onRemoved={removed} />
       <Modal open={notice === 'soon-story' || notice === 'soon-delete'} onClose={() => setNotice(null)} title="곧 열려요">
         <p>조금만 기다려 주세요.</p>
       </Modal>
