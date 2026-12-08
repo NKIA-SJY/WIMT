@@ -55,7 +55,8 @@ begin
     'write_close_at', v_cfg.write_close_at,
     'server_now', now(),
     'decorations', coalesce((
-      select jsonb_agg(jsonb_build_object('id', d.id, 'image_key', d.image_key, 'kind', d.kind, 'x', d.x, 'y', d.y)
+      select jsonb_agg(jsonb_build_object('id', d.id, 'image_key', d.image_key, 'kind', d.kind, 'x', d.x, 'y', d.y,
+                         'sender_name', (select l.sender_display_name from public.letters l where l.decoration_id = d.id))
                        order by d.created_at, d.id)
       from public.decorations d where d.tree_id = v_tree.id and not d.hidden), '[]'::jsonb));
 end $$;

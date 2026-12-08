@@ -9,6 +9,8 @@ type Props = {
   /** Letters readable (server time past letters_open_at). */
   isOpen: boolean
   remaining: string
+  /** Who hung each ornament (names are visible before the letters open). */
+  senders: { id: string; name: string | null }[]
   /** 'list' = mailbox, otherwise a decoration id. */
   target: string | null
   onTarget: (t: string | null) => void
@@ -17,7 +19,7 @@ type Props = {
 type Confirm = { kind: 'delete' | 'report'; id: string } | null
 
 /** Letter list/card + delete/report confirmations. Letter text is rendered only as text nodes. */
-export default function LetterCard({ isOpen, remaining, target, onTarget, onRemoved }: Props) {
+export default function LetterCard({ isOpen, remaining, senders, target, onTarget, onRemoved }: Props) {
   const [letters, setLetters] = useState<ReceivedLetter[] | null>(null)
   const [loadErr, setLoadErr] = useState('')
   const loading = useRef(false)
@@ -35,7 +37,7 @@ export default function LetterCard({ isOpen, remaining, target, onTarget, onRemo
     getMyLetters().then(setLetters, (e) => setLoadErr(messageFor(e?.code ?? ''))).finally(() => { loading.current = false })
   }, [])
   // Never before open; cached after the first success, failures are not cached.
-  useEffect(() => { if (target && isOpen && !letters && !loadErr) fetchLetters() }, [target, isOpen, letters, loadErr, fetchLetters])
+  useEffect(() => { if (target && target !== 'list' && isOpen && !letters && !loadErr) fetchLetters() }, [target, isOpen, letters, loadErr, fetchLetters])
 
   const letter = letters?.find((l) => l.decoration_id === target)
   const close = () => onTarget(null)
@@ -67,17 +69,17 @@ export default function LetterCard({ isOpen, remaining, target, onTarget, onRemo
   )
   let main: React.ReactNode, title = ''
   if (target === 'list' || !target) {
-    title = isOpen ? '받은 편지' : '12월 25일에 열려요'
-    main = !isOpen ? <p>그때까지 남은 시간은 {remaining}이에요. 편지는 크리스마스에 한꺼번에 열려요.</p>
-      : loadErr ? <><p className="msg" role="alert">{loadErr}</p><button className="btn" onClick={fetchLetters}>다시 시도</button></>
-      : !letters ? <p className="msg" role="status">편지를 불러오고 있어요…</p>
-      : !letters.length ? <p>아직 읽을 편지가 없어요.</p>
-      : <ul className="letter__list">{letters.map((l) => (
-          <li key={l.decoration_id}><button className="letter__row" onClick={() => onTarget(l.decoration_id)}>
-            <b>{l.sender_display_name}</b><span>{l.body.split('\n')[0]}</span></button></li>))}</ul>
+    title = '장식을 달아 준 사람'
+    main = <>
+      <p>{isOpen ? '편지는 트리의 장식을 눌러서 읽어요.' : `편지는 12월 25일에 열려요. 남은 시간은 ${remaining}이에요.`}</p>
+      {senders.length
+        ? <ul className="letter__list">{senders.map((s) => <li key={s.id} className="letter__row"><b>{s.name ?? '이름 없음'}</b></li>)}</ul>
+        : <p>아직 달린 장식이 없어요.</p>}
+    </>
   } else if (!isOpen) {
     title = '12월 25일에 열려요'
-    main = <><p>그때까지 남은 시간은 {remaining}이에요. 편지는 크리스마스에 열려요. 그 전에도 이 장식을 지우거나 신고할 수 있어요.</p>{actions}</>
+    const from = senders.find((s) => s.id === target)?.name
+    main = <>{from && <p><b>{from}</b>님이 단 장식이에요.</p>}<p>그때까지 남은 시간은 {remaining}이에요. 편지는 크리스마스에 열려요. 그 전에도 이 장식을 지우거나 신고할 수 있어요.</p>{actions}</>
   } else if (loadErr) {
     title = '편지'
     main = <><p className="msg" role="alert">{loadErr}</p><button className="btn" onClick={fetchLetters}>다시 시도</button></>

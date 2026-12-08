@@ -15,7 +15,7 @@ export type Deco = { id: string; image_key: string; x: number; y: number }
 export type MyTree = {
   share_key: string; shape: Shape; color: Color; owner_name: string; count: number
   shape_locked: boolean; letters_open_at: string; write_close_at: string; server_now: string
-  decorations: (Deco & { kind: 'preset' | 'frame' | 'drawn' })[]
+  decorations: (Deco & { kind: 'preset' | 'frame' | 'drawn'; sender_name: string | null })[]
 } | null
 export type TreeView = {
   shape: Shape; color: Color; owner_name: string; count: number; is_mine: boolean

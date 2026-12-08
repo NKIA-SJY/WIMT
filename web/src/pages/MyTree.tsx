@@ -139,7 +139,7 @@ export default function MyTree() {
         </span>
         <span className="mailbox__text">
           <b>받은 장식 {tree.count}개</b>
-          <span>{isOpen ? '편지를 읽을 수 있어요' : `12월 25일에 열려요 · ${formatRemaining(left)}`}</span>
+          <span>{isOpen ? '장식을 눌러 편지를 읽어요' : `12월 25일에 열려요 · ${formatRemaining(left)}`}</span>
         </span>
       </button>
 
@@ -163,7 +163,8 @@ export default function MyTree() {
         <button className="link menu__delete" onClick={() => soon('delete')}>회원 탈퇴</button>
       </Menu>
 
-      <LetterCard isOpen={isOpen} remaining={formatRemaining(left)} target={target} onTarget={setTarget} onRemoved={removed} />
+      <LetterCard isOpen={isOpen} remaining={formatRemaining(left)}
+        senders={tree.decorations.map((d) => ({ id: d.id, name: d.sender_name }))} target={target} onTarget={setTarget} onRemoved={removed} />
       <StoryShare open={notice === 'story'} onClose={() => setNotice(null)} tree={tree} onCopy={linkCopied} />
       <Modal open={notice === 'delete'} onClose={() => !deleting && setNotice(null)} title="회원 탈퇴">
         <p>내 트리와 받은 편지가 모두 지워지고 되돌릴 수 없어요.</p>

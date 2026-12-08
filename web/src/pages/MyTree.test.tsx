@@ -9,7 +9,7 @@ import { leaving } from '../lib/redirect'
 const tree = {
   share_key: 'A'.repeat(22), shape: 'classic', color: 'red', owner_name: 'me', count: 1, shape_locked: true,
   letters_open_at: '2026-12-25T00:00:00+09:00', write_close_at: '2026-12-25T00:00:00+09:00',
-  server_now: '2026-12-24T00:00:00Z', decorations: [{ id: 'd1', image_key: 'preset-01', x: 0.5, y: 0.5, kind: 'preset' }],
+  server_now: '2026-12-24T00:00:00Z', decorations: [{ id: 'd1', image_key: 'preset-01', x: 0.5, y: 0.5, kind: 'preset', sender_name: '민수' }],
 }
 const getMyTree = vi.fn()
 const getMyLetters = vi.fn()
@@ -222,8 +222,21 @@ it('report failure: Korean error, button enabled, ornament stays', async () => {
   expect(host.querySelector('[data-id="d1"]')).not.toBeNull()
 })
 
+it('before open, the mailbox lists who hung ornaments without fetching letters', async () => {
+  await mount()
+  click(host.querySelector('button.mailbox')!); await flush()
+  const rows = [...host.querySelectorAll('dialog[open] .letter__row')]
+  expect(rows.map((r) => r.textContent)).toEqual(['민수'])
+  expect(host.querySelector('dialog[open] .letter__row button, dialog[open] button.letter__row')).toBeNull()
+  expect(getMyLetters).not.toHaveBeenCalled()
+  click(btn('닫기'))
+  await tapOrnament()
+  expect(host.querySelector('dialog[open]')!.textContent).toContain('민수님이 단 장식')
+  expect(getMyLetters).not.toHaveBeenCalled()
+})
+
 it('after open, a deleted ornament leaves the mailbox list', async () => {
-  getMyTree.mockResolvedValue({ ...OPEN, count: 2, decorations: [...OPEN.decorations, { id: 'd2', image_key: 'preset-01', x: 0.2, y: 0.2, kind: 'preset' }] })
+  getMyTree.mockResolvedValue({ ...OPEN, count: 2, decorations: [...OPEN.decorations, { id: 'd2', image_key: 'preset-01', x: 0.2, y: 0.2, kind: 'preset', sender_name: '영희' }] })
   getMyLetters.mockResolvedValue([
     { decoration_id: 'd1', sender_display_name: '민수', body: '첫째', created_at: '2026-12-20T00:00:00Z' },
     { decoration_id: 'd2', sender_display_name: '영희', body: '둘째', created_at: '2026-12-21T00:00:00Z' }])
