@@ -5,7 +5,7 @@ language plpgsql volatile security definer set search_path = ''
 as $$
 declare v_key text;
 begin
-  if auth.uid() is null then raise exception 'unauthenticated'; end if;
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
   if p_shape is null or p_shape not in ('classic','round','slim')
      or p_color is null or p_color not in ('red','green','ice','ink','gold') then
     raise exception 'bad_input';
@@ -22,7 +22,7 @@ language plpgsql volatile security definer set search_path = ''
 as $$
 declare v_tree public.trees;
 begin
-  if auth.uid() is null then raise exception 'unauthenticated'; end if;
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
   if p_shape is null or p_shape not in ('classic','round','slim')
      or p_color is null or p_color not in ('red','green','ice','ink','gold') then
     raise exception 'bad_input';
@@ -40,7 +40,7 @@ language plpgsql stable security definer set search_path = ''
 as $$
 declare v_tree public.trees; v_cfg public.app_config;
 begin
-  if auth.uid() is null then raise exception 'unauthenticated'; end if;
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
   select * into v_tree from public.trees where owner_id = auth.uid();
   if not found then return null; end if;
   select * into v_cfg from public.app_config;
