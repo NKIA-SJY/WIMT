@@ -56,6 +56,7 @@
 
 - 프런트: React + Vite + TypeScript, 라우팅은 react-router. 그림판·공유 이미지는 브라우저 내장 Canvas / Web Share API로 구현(라이브러리 추가 안 함).
 - 도메인: 무료 주소(`*.pages.dev`, `*.workers.dev`) 사용. 유료 도메인 없음.
+- Supabase 리전: **일본 도쿄** *(사용자 결정)* — 처리방침 위탁 항목에 "Supabase(일본 도쿄 서버)" 명시.
 
 ## 6. 화면과 흐름
 
@@ -133,7 +134,7 @@
 | Supabase DB | 500MB | 편지·좌표만 저장, 이미지는 R2 |
 | Supabase Auth | 월 50,000명 | 충분 |
 | Supabase 일시정지 | 7일 무활동 시 | 이벤트 기간엔 해당 없음 |
-| 인증 메일 | Supabase 기본 SMTP는 시간당 몇 통 → 사용 불가 | **전용 Gmail 계정 SMTP(앱 비밀번호, 하루 ~500통)** 를 사용자 지정 SMTP로 연결. Resend는 자체 도메인이 필요해 제외 |
+| 인증 메일 | Supabase 기본 SMTP는 시간당 몇 통 → 사용 불가 | **Google Workspace(Gmail 비즈니스) 발송 전용 주소 SMTP(`smtp.gmail.com:465`, 앱 비밀번호, 하루 ~2,000통)** 를 사용자 지정 SMTP로 연결 *(사용자 결정)*. Resend는 자체 도메인이 필요해 제외 |
 | Workers | 요청 10만/일, CPU 10ms/요청 | 이미지는 브라우저 캐시 1년. 장식 20개 트리 기준 하루 약 5,000회 트리 조회(첫 방문) |
 | R2 | 저장 10GB, 쓰기 100만/월, 읽기 1,000만/월, 전송 무료 | 장식 40KB → 25만 개 저장 가능 |
 | Pages | 정적 전송 무제한 | — |
