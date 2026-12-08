@@ -15,13 +15,17 @@ import VisitTree from './pages/VisitTree'
 import { leaving, loginRedirect, rememberNext } from './lib/redirect'
 import { supabase } from './lib/supabase'
 
-function RequireAuth({ children }: { children: ReactNode }) {
+export function RequireAuth({ children }: { children: ReactNode }) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null)
   const { pathname, search } = useLocation()
 
   useEffect(() => {
+    leaving.on = false // a freshly mounted guard is a new visit, not the page being left
     supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session))
-    const { data } = supabase.auth.onAuthStateChange((_e, session) => setSignedIn(!!session))
+    const { data } = supabase.auth.onAuthStateChange((_e, session) => {
+      if (session) leaving.on = false
+      setSignedIn(!!session)
+    })
     return () => data.subscription.unsubscribe()
   }, [])
 

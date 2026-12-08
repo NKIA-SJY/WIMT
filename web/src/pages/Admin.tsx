@@ -12,7 +12,7 @@ type Confirm = { kind: 'remove' | 'ban'; report: Report }
 
 const isRemoved = (r: Report) => r.image_key === null || r.image_key === 'removed'
 const who = (r: Report) => r.sender_email ?? '탈퇴한 사용자'
-const statusOf = (r: Report) => (isRemoved(r) ? '삭제됨' : r.resolved ? '처리됨' : '숨김 · 검토 대기')
+const statusOf = (r: Report) => (isRemoved(r) ? '이미지 삭제됨' : r.resolved ? '처리됨' : '대기 중')
 
 export default function Admin() {
   const [list, setList] = useState<Report[] | null>(null)
@@ -37,13 +37,15 @@ export default function Admin() {
     busyRef.current = true; setBusy(true); setActionErr('')
     try {
       await action()
-      setConfirm(null)
-      await load()
     } catch (e) {
-      setActionErr(messageFor((e as { code?: string })?.code ?? ''))
-    } finally {
+      const code = (e as { code?: string })?.code ?? ''
+      setActionErr(code === 'not_found' && confirm?.kind === 'ban' ? '이미 탈퇴한 사용자예요' : messageFor(code))
       busyRef.current = false; setBusy(false)
+      return
     }
+    setConfirm(null)
+    await load() // its own failure shows the list error/retry, never "the action failed"
+    busyRef.current = false; setBusy(false)
   }
   const restore = (r: Report) => run(() => adminRestore(r.decoration_id))
   const doConfirm = () => confirm && run(() => (confirm.kind === 'remove' ? adminRemove(confirm.report.decoration_id) : adminBan(confirm.report.sender_id!)))
@@ -78,7 +80,8 @@ export default function Admin() {
                 </div>
                 <p className="admin__reason">{r.reason}</p>
                 <div className="admin__actions">
-                  {!isRemoved(r) && !r.resolved && <button className="btn btn--ghost" aria-label={`복구: ${who(r)}`} disabled={busy} onClick={() => void restore(r)}>복구</button>}
+                  {/* ponytail: admin_list_reports has no hidden flag, so 복구 is offered on every non-removed row (restore is idempotent). */}
+                  {!isRemoved(r) && <button className="btn btn--ghost" aria-label={`복구: ${who(r)}`} disabled={busy} onClick={() => void restore(r)}>복구</button>}
                   <button className="btn btn--ghost" aria-label={`삭제: ${who(r)}`} disabled={busy || isRemoved(r)} onClick={() => ask({ kind: 'remove', report: r })}>삭제</button>
                   <button className="btn btn--ghost" aria-label={`보낸 사람 정지: ${who(r)}`} disabled={busy || !r.sender_id} onClick={() => ask({ kind: 'ban', report: r })}>보낸 사람 정지</button>
                 </div>
@@ -87,7 +90,7 @@ export default function Admin() {
           </ul>)}
       <Modal open={!!confirm} onClose={() => !busy && setConfirm(null)} title={confirm?.kind === 'ban' ? '보낸 사람을 정지할까요?' : '이 장식을 삭제할까요?'}>
         <p>{confirm?.kind === 'ban'
-          ? `${confirm.report.sender_email}님은 더 이상 장식을 보낼 수 없어요.`
+          ? `${who(confirm.report)}님은 더 이상 장식을 보낼 수 없어요.`
           : '이미지가 지워지고 되돌릴 수 없어요.'}</p>
         {actionErr && <p className="msg" role="alert">{actionErr}</p>}
         <button className="btn" disabled={busy} onClick={() => void doConfirm()}>{confirm?.kind === 'ban' ? '정지하기' : '삭제하기'}</button>

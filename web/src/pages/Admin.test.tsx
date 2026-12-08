@@ -97,3 +97,35 @@ it('복구 restores a hidden row and refetches', async () => {
   expect(adminRestore).toHaveBeenCalledWith('d1')
   expect(adminListReports).toHaveBeenCalledTimes(2)
 })
+
+it('resolved preset row still offers 복구 and calls adminRestore', async () => {
+  adminListReports.mockResolvedValue([row({ resolved: true })])
+  await mount()
+  expect(host.textContent).toContain('처리됨')
+  click(btns('복구')[0])
+  await flush(); await flush()
+  expect(adminRestore).toHaveBeenCalledWith('d1')
+})
+
+it('ban text uses 탈퇴한 사용자 for a null email; not_found shows a clear message', async () => {
+  adminListReports.mockResolvedValue([row({ sender_email: null })])
+  adminBan.mockRejectedValue({ code: 'not_found' })
+  await mount()
+  click(btns('보낸 사람 정지')[0])
+  const dlg = host.querySelector('dialog')!
+  expect(dlg.textContent).toContain('탈퇴한 사용자님은')
+  expect(dlg.textContent).not.toContain('null')
+  click(btns('정지하기')[0])
+  await flush(); await flush()
+  expect(dlg.querySelector('[role="alert"]')!.textContent).toBe('이미 탈퇴한 사용자예요')
+})
+
+it('a failed refetch after a successful action shows the list error, not an action error', async () => {
+  adminListReports.mockResolvedValueOnce([row({})]).mockRejectedValueOnce({ code: 'x' })
+  await mount()
+  click(btns('삭제')[0]); click(btns('삭제하기')[0])
+  await flush(); await flush(); await flush()
+  expect(adminRemove).toHaveBeenCalledTimes(1)
+  expect(host.querySelector('[role="alert"]')!.textContent).toContain('잠시 후 다시 시도해 주세요')
+  expect(btns('다시 시도')).toHaveLength(1)
+})

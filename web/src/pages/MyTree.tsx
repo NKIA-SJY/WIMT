@@ -98,6 +98,7 @@ export default function MyTree() {
   }
   async function copyLink() { setCopied(await linkCopied()) }
   async function logout() {
+    leaving.on = true // deliberate sign-out: land on plain /
     await supabase.auth.signOut()
     nav('/', { replace: true })
   }

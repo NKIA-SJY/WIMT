@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import MyTree from './MyTree'
+import { leaving } from '../lib/redirect'
 
 const tree = {
   share_key: 'A'.repeat(22), shape: 'classic', color: 'red', owner_name: 'me', count: 1, shape_locked: true,
@@ -292,4 +293,15 @@ it('delete failure: shows the error, keeps the session', async () => {
   expect(host.querySelector('dialog [role="alert"]')!.textContent).toContain('너무 많이 시도했어요')
   expect(signOut).not.toHaveBeenCalled()
   expect(btn('회원 탈퇴하기').disabled).toBe(false)
+})
+
+it('logout marks a deliberate sign-out, signs out and lands on /', async () => {
+  leaving.on = false
+  await mount()
+  click(host.querySelector('button[aria-label="메뉴"]')!)
+  click(btn('로그아웃'))
+  await flush(); await flush()
+  expect(leaving.on).toBe(true)
+  expect(signOut).toHaveBeenCalledTimes(1)
+  expect(host.textContent).toContain('HOME PAGE')
 })
