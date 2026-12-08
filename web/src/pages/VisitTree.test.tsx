@@ -106,3 +106,27 @@ it('is_mine redirects to /me', async () => {
   await mount()
   expect(where()).toBe('/me')
 })
+
+it('decorate stays disabled until the session resolves', async () => {
+  let resolve!: (v: unknown) => void
+  getSession.mockReturnValue(new Promise((r) => { resolve = r }))
+  await mount()
+  const b = () => [...host.querySelectorAll('button')].find((x) => x.textContent === '장식 달기')!
+  expect(b().disabled).toBe(true)
+  await act(async () => { resolve({ data: { session: {} } }) })
+  expect(b().disabled).toBe(false)
+  await act(async () => { b().click() })
+  expect(where()).toBe(`/t/${KEY}/decorate`)
+})
+
+it('error screen has a heading', async () => {
+  getTreeByKey.mockRejectedValue(new ApiError('rate_limited'))
+  await mount()
+  expect(host.querySelector('h1')).not.toBeNull()
+})
+
+it.each(['가'.repeat(20), '🎄'.repeat(20)])('long or emoji name renders literally: %s', async (name) => {
+  getTreeByKey.mockResolvedValue({ ...base, owner_name: name })
+  await mount()
+  expect(host.querySelector('h1')!.textContent).toBe(`${name}님의 트리`)
+})

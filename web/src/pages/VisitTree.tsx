@@ -17,7 +17,7 @@ export default function VisitTree() {
   const valid = isValidShareKey(key)
   const [tree, setTree] = useState<TreeData | null>(null)
   const [code, setCode] = useState('')
-  const [signedIn, setSignedIn] = useState(false)
+  const [signedIn, setSignedIn] = useState<boolean | null>(null)
 
   const load = useCallback(() => {
     if (!valid) return
@@ -41,6 +41,7 @@ export default function VisitTree() {
     return (
       <main className="mytree mytree--msg">
         <p className="auth__brand" translate="no">What's In My Tree</p>
+        <h1 className="auth__title visit__title">트리를 불러오지 못했어요</h1>
         <p className="msg" role="alert">{messageFor(code)}</p>
         <button className="btn" onClick={load}>다시 시도</button>
       </main>
@@ -72,7 +73,7 @@ export default function VisitTree() {
         ? <p className="msg visit__note" role="status">편지 접수가 끝났어요</p>
         : full
           ? <p className="msg visit__note" role="status">이 트리에는 {MAX_PER_TREE}개까지 달 수 있어요</p>
-          : <button className="btn visit__cta" onClick={decorate}>장식 달기</button>}
+          : <button className="btn visit__cta" onClick={decorate} disabled={signedIn === null}>장식 달기</button>}
     </main>
   )
 }
