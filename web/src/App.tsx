@@ -2,6 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 import Background from './components/Background'
 import SnowCanvas from './components/SnowCanvas'
+import Auth from './pages/Auth'
+import Reset from './pages/Reset'
+import Verify from './pages/Verify'
 import { loginRedirect, rememberNext } from './lib/redirect'
 import { supabase } from './lib/supabase'
 
@@ -30,7 +33,7 @@ const guarded = (name: string) => {
   const P = Page(name)
   return <RequireAuth><P /></RequireAuth>
 }
-const Home = Page('home'), Verify = Page('verify'), Reset = Page('reset'), Tree = Page('tree'), Privacy = Page('privacy')
+const Tree = Page('tree'), Privacy = Page('privacy')
 
 export default function App() {
   return (
@@ -38,7 +41,7 @@ export default function App() {
       <Background />
       <SnowCanvas />
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<Auth />} />
         <Route path="/verify" element={<Verify />} />
         <Route path="/reset" element={<Reset />} />
         <Route path="/setup" element={guarded('setup')} />
