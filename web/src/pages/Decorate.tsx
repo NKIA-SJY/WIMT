@@ -30,6 +30,11 @@ function loadDraft(k: string): Draft {
 }
 
 export default function Decorate() {
+  const { key = '' } = useParams()
+  return <DecorateFor key={key} />
+}
+
+function DecorateFor() {
   const nav = useNavigate()
   const loc = useLocation()
   const { key = '' } = useParams()
@@ -56,12 +61,13 @@ export default function Decorate() {
     getMyTree().then((t) => { if (t?.owner_name) setDraft((d) => (d.name ? d : { ...d, name: t.owner_name })) }, () => {})
   }, [])
 
-  useEffect(() => { if (!sent) sessionStorage.setItem(draftKey(key), JSON.stringify(draft)) }, [draft, key, sent])
+  useEffect(() => { if (!sent) try { sessionStorage.setItem(draftKey(key), JSON.stringify(draft)) } catch { /* storage disabled or full: the draft just is not kept */ } }, [draft, key, sent])
 
   const wanted = (loc.state as { step?: Step } | null)?.step
   const nameCheck = validateName(name)
   const len = charCount(body)
   const over = len > MAX_BODY
+  // The DB accepts whitespace-only bodies (char_length only); the client blocks them on purpose: a blank letter is never intended.
   const bodyOk = len >= 1 && !over && body.trim() !== ''
   const letterOk = !nameCheck.error && bodyOk
   // A reload keeps the history state but not the position: never land on a step whose input is missing.
@@ -78,7 +84,7 @@ export default function Decorate() {
     setSending(true); setError('')
     try {
       await sendDecoration({ key, kind: 'preset', imageKey: preset, x: pos.x, y: pos.y, displayName: nameCheck.name, body })
-      sessionStorage.removeItem(draftKey(key))
+      try { sessionStorage.removeItem(draftKey(key)) } catch { /* the decoration is already sent; never report an error for it */ }
       setSent(pos)
     } catch (e) {
       setError(messageFor(e instanceof ApiError ? e.code : 'unknown'))
@@ -140,16 +146,17 @@ export default function Decorate() {
         <h1 className="auth__title visit__title">편지를 써 주세요</h1>
         <form className="form decorate__body" onSubmit={(e) => { e.preventDefault(); if (letterOk) { setPos(null); go('place') } }}>
           <label className="field">이름
-            <input name="displayName" value={name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} autoComplete="nickname"
+            <input name="displayName" value={name} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} autoComplete="nickname"
               aria-invalid={!!name && !!nameCheck.error} aria-describedby="name-msg" />
           </label>
           <p id="name-msg" className="msg" role="alert">{name && nameCheck.error ? nameCheck.error : ''}</p>
           <label className={`field${over ? ' field--over' : ''}`}>편지
-            <textarea name="body" autoComplete="off" value={body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} aria-describedby="body-count" />
+            <textarea name="body" autoComplete="off" value={body} onChange={(e) => setDraft((d) => ({ ...d, body: e.target.value }))} aria-describedby="body-count" />
           </label>
           <p id="body-count" className={`decorate__count${over ? ' decorate__count--over' : ''}`}>
             {over ? `${len - MAX_BODY}자 넘었어요 · ` : ''}{len}/{MAX_BODY}자
           </p>
+          <p className="sr" role="status">{over ? `${MAX_BODY}자를 넘었어요` : ''}</p>
           <p className="decorate__notice">{NOTICE}</p>
           <div className="decorate__actions">
             <button type="button" className="btn btn--ghost" onClick={back}>이전</button>
@@ -168,7 +175,7 @@ export default function Decorate() {
         <div className="shapes presets" role="radiogroup" aria-label="장식 종류">
           {PRESETS.map(([id, label]) => (
             <label key={id} className="shape">
-              <input type="radio" name="preset" value={id} checked={preset === id} onChange={() => setDraft({ ...draft, preset: id })} />
+              <input type="radio" name="preset" value={id} checked={preset === id} onChange={() => setDraft((d) => ({ ...d, preset: id }))} />
               <Ornament imageKey={id} />
               {label}
             </label>

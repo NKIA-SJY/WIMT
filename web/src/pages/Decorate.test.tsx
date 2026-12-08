@@ -169,3 +169,23 @@ it('stale history step after a reload does not skip steps', async () => {
   await click(host.querySelector('input[type=radio][value="preset-01"]')!)
   expect(host.querySelector('h1')!.textContent).toBe('어떤 장식을 달까요?')
 })
+
+it('storage that throws never breaks the page or turns a sent decoration into an error', async () => {
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota') })
+  vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new Error('denied') })
+  await mount(); await toPlace()
+  await click(host.querySelector('#tap')!)
+  await click(btn('여기에 달기'))
+  expect(sendDecoration).toHaveBeenCalledTimes(1)
+  expect(host.textContent).toContain('장식을 달았어요!')
+  expect(host.querySelector('[role="alert"]')).toBeNull()
+  vi.restoreAllMocks()
+})
+
+it('over-limit announces a status message; under the limit it is empty', async () => {
+  await mount(); await toLetter()
+  await type(ta(), 'a'.repeat(1001))
+  expect(host.querySelector('p[role="status"]')!.textContent).toBe('1000자를 넘었어요')
+  await type(ta(), 'a')
+  expect(host.querySelector('p[role="status"]')!.textContent).toBe('')
+})
