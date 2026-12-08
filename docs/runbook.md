@@ -16,12 +16,14 @@
 
 ## 3. Supabase 대시보드 Auth 설정 (Authentication)
 
-- [ ] Confirm email: ON
-- [ ] Email OTP length: 6
-- [ ] Email OTP expiry: 3600 (초)
-- [ ] Minimum password length: 8
-- [ ] Custom SMTP: Host `smtp.gmail.com`, Port `465`, 사용자 = 전용 Gmail 주소, 비밀번호 = Gmail 앱 비밀번호, 보내는 이름 "크리스마스 트리 편지"
-- [ ] 메일 템플릿: Task 2의 `supabase/templates/*.html` 내용을 Auth > Email Templates에 붙여넣기
+- [x] Confirm email: ON
+- [x] Email OTP length: 6
+- [x] Email OTP expiry: 3600 (초)
+- [x] Minimum password length: 8
+- [x] Custom SMTP: Host `smtp.gmail.com`, Port `465`, 사용자 = Google Workspace 발신 전용 주소, 비밀번호 = 앱 비밀번호, 보내는 이름 "산타"
+- [x] 메일 제목: 가입 인증 "[산타] 인증 코드", 비밀번호 재설정 "[산타] 비밀번호 재설정 코드"
+- [x] Rate Limits: 메일 발송 80/시간
+- [x] 메일 템플릿: Task 2의 `supabase/templates/*.html` 내용을 Auth > Email Templates에 붙여넣기
 
 ## 4. 시크릿 입력 (사용자)
 
