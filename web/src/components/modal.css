@@ -1,0 +1,12 @@
+.modal { border: 0; padding: 0; background: var(--c-surface); color: var(--c-ink); border-radius: 20px; width: min(420px, calc(100vw - 2 * var(--gutter))); max-height: 86svh; overflow: auto; overscroll-behavior: contain; }
+.modal::backdrop { background: rgb(26 26 26 / .45); }
+.modal__body { display: flex; flex-direction: column; gap: 12px; padding: 24px 20px 20px; }
+.modal__title { margin: 0; font: 400 26px/1.2 var(--f-ko-display); color: var(--c-primary); text-wrap: balance; }
+.modal__close { align-self: stretch; }
+.modal--sheet { margin: auto auto 0; width: min(520px, 100vw); max-width: 100vw; border-radius: 20px 20px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+@media (prefers-reduced-motion: no-preference) {
+  .modal[open] { animation: modal-in var(--t-fast) var(--ease); }
+  .modal--sheet[open] { animation: sheet-in var(--t-base) var(--ease); }
+  @keyframes modal-in { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes sheet-in { from { transform: translateY(100%); } }
+}

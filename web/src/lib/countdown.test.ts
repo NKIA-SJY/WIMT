@@ -12,3 +12,10 @@ it('uses server time even when the local clock is 3h fast', () => {
 it('is 0 once passed', () => {
   expect(remainingMs(server, fetchedAt, target, fetchedAt + 48 * 3600_000)).toBe(0)
 })
+
+import { formatRemaining } from './countdown'
+it('formats days and h:m:s', () => {
+  expect(formatRemaining(16 * 86400_000 + 8 * 3600_000 + 12 * 60_000 + 41_000)).toBe('16일 08:12:41')
+  expect(formatRemaining(3661_000)).toBe('01:01:01')
+  expect(formatRemaining(0)).toBe('00:00:00')
+})
