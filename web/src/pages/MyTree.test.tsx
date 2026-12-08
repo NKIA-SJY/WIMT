@@ -139,7 +139,7 @@ it('before open: locked modal offers 지우기/신고 and never fetches letters'
   expect(getMyLetters).not.toHaveBeenCalled()
 })
 
-it('delete: confirm, double click calls deleteDecoration once, ornament removed', async () => {
+it('delete: double click while in flight calls deleteDecoration once', async () => {
   await mount()
   await tapOrnament()
   click(btn('지우기'))
@@ -148,7 +148,6 @@ it('delete: confirm, double click calls deleteDecoration once, ornament removed'
   click(go); click(go)
   expect(deleteDecoration).toHaveBeenCalledTimes(1)
   expect(deleteDecoration).toHaveBeenCalledWith('d1')
-  deleteDecoration.mockResolvedValue(undefined)
 })
 
 it('delete success removes the ornament and updates the count', async () => {
@@ -184,4 +183,51 @@ it('after delete a confirmation modal is shown', async () => {
   await flush()
   expect(host.querySelector('dialog[open] h2')!.textContent).toBe('완료')
   expect(host.querySelector('dialog[open]')!.textContent).toContain('장식을 지웠어요')
+})
+
+const submitConfirm = async () => {
+  await act(async () => { host.querySelector<HTMLFormElement>('dialog[open] form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
+  await flush()
+}
+
+it('delete failure: Korean error in the confirm modal, button enabled, ornament stays', async () => {
+  deleteDecoration.mockRejectedValue({ code: 'forbidden' })
+  await mount()
+  await tapOrnament()
+  click(btn('지우기'))
+  await submitConfirm()
+  const d = host.querySelector('dialog[open] form')!.closest('dialog')!
+  expect(d.querySelector('[role="alert"]')!.textContent).toBe('권한이 없어요')
+  expect(d.querySelector<HTMLButtonElement>('form button[type="submit"]')!.disabled).toBe(false)
+  expect(host.querySelector('[data-id="d1"]')).not.toBeNull()
+})
+
+it('report failure: Korean error, button enabled, ornament stays', async () => {
+  reportDecoration.mockRejectedValue({ code: 'rate_limited' })
+  await mount()
+  await tapOrnament()
+  click(btn('신고'))
+  setText(host.querySelector<HTMLTextAreaElement>('dialog[open] textarea')!, '사유')
+  await submitConfirm()
+  const d = host.querySelector('dialog[open] form')!.closest('dialog')!
+  expect(d.querySelector('[role="alert"]')!.textContent).toContain('너무 많이')
+  expect(d.querySelector<HTMLButtonElement>('form button[type="submit"]')!.disabled).toBe(false)
+  expect(host.querySelector('[data-id="d1"]')).not.toBeNull()
+})
+
+it('after open, a deleted ornament leaves the mailbox list', async () => {
+  getMyTree.mockResolvedValue({ ...OPEN, count: 2, decorations: [...OPEN.decorations, { id: 'd2', image_key: 'preset-01', x: 0.2, y: 0.2, kind: 'preset' }] })
+  getMyLetters.mockResolvedValue([
+    { decoration_id: 'd1', sender_display_name: '민수', body: '첫째', created_at: '2026-12-20T00:00:00Z' },
+    { decoration_id: 'd2', sender_display_name: '영희', body: '둘째', created_at: '2026-12-21T00:00:00Z' }])
+  await mount()
+  await tapOrnament()
+  click(btn('지우기'))
+  await submitConfirm()
+  click(btn('닫기'))
+  click(host.querySelector('button.mailbox')!); await flush()
+  const rows = [...host.querySelectorAll('dialog[open] .letter__row')]
+  expect(rows).toHaveLength(1)
+  expect(rows[0].textContent).toContain('영희')
+  expect(getMyLetters).toHaveBeenCalledTimes(1)
 })

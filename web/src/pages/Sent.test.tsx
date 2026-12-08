@@ -44,3 +44,19 @@ it('error shows message and retry', async () => {
   await flush()
   expect(host.textContent).toContain('아직 보낸 편지가 없어요')
 })
+
+it('long body is clamped with a toggle; short body has none', async () => {
+  getSentLetters.mockResolvedValue([
+    { decoration_id: 'a', image_key: 'preset-01', recipient_name: '가', body: '한 줄', created_at: '2026-12-20T03:00:00Z' },
+    { decoration_id: 'b', image_key: 'preset-01', recipient_name: '나', body: '가'.repeat(80), created_at: '2026-12-20T03:00:00Z' }])
+  await mount()
+  const toggles = host.querySelectorAll<HTMLButtonElement>('.sent__more')
+  expect(toggles).toHaveLength(1)
+  const p = host.querySelectorAll('.sent__text')
+  expect(p[0].classList.contains('sent__text--clamp')).toBe(false)
+  expect(p[1].classList.contains('sent__text--clamp')).toBe(true)
+  await act(async () => { toggles[0].click() })
+  expect(toggles[0].textContent).toBe('접기')
+  expect(toggles[0].getAttribute('aria-expanded')).toBe('true')
+  expect(p[1].classList.contains('sent__text--clamp')).toBe(false)
+})

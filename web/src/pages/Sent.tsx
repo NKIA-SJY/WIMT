@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import Ornament from '../components/Ornament'
-import { fmtDate } from '../components/LetterCard'
 import { getSentLetters, type SentLetter } from '../lib/api'
 import { messageFor } from '../lib/errors'
+import { charCount, fmtDate } from '../lib/text'
 import './pages.css'
 import '../components/letter.css'
 
 function Item({ l }: { l: SentLetter }) {
   const [more, setMore] = useState(false)
-  const [long, setLong] = useState(false)
-  // Measure after render: is the clamped text actually cut off?
-  const ref = useCallback((el: HTMLParagraphElement | null) => { if (el && !more) setLong(el.scrollHeight > el.clientHeight + 1) }, [more])
+  // Decided from the text itself (no measuring): short single-line bodies show in full, the rest get a toggle.
+  const long = l.body.includes('\n') || charCount(l.body) > 60
   const id = `sent-${l.decoration_id}`
   return (
     <li className="sent__item">
@@ -20,8 +19,8 @@ function Item({ l }: { l: SentLetter }) {
         <b className="sent__to">{l.recipient_name}님의 트리</b>
         <span className="sent__date">{fmtDate(l.created_at)}</span>
       </div>
-      <p id={id} ref={ref} className={`sent__text${more ? '' : ' sent__text--clamp'}`}>{l.body}</p>
-      {(long || more) && (
+      <p id={id} className={`sent__text${long && !more ? ' sent__text--clamp' : ''}`}>{l.body}</p>
+      {long && (
         <button className="link sent__more" aria-expanded={more} aria-controls={id} onClick={() => setMore(!more)}>{more ? '접기' : '펼치기'}</button>
       )}
     </li>

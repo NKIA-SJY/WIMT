@@ -22,4 +22,5 @@
 .sent__more { grid-column: 1 / -1; justify-self: start; }
 .sent__empty { text-align: center; padding: 28px 0; display: flex; flex-direction: column; gap: 14px; align-items: center; }
 .letter__row, .sent__more { touch-action: manipulation; }
+.link.sent__more { min-height: 44px; min-width: 44px; }
 .letter__body:focus-visible, .letter__row:focus-visible { outline: 3px solid var(--c-primary); outline-offset: 2px; }

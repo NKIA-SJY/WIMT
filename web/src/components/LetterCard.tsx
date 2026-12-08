@@ -2,11 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Modal from './Modal'
 import { deleteDecoration, getMyLetters, reportDecoration, type ReceivedLetter } from '../lib/api'
 import { messageFor } from '../lib/errors'
-import { charCount } from '../lib/text'
+import { charCount, fmtDate } from '../lib/text'
 import './letter.css'
-
-export const fmtDate = (iso: string) =>
-  new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(iso))
 
 type Props = {
   /** Letters readable (server time past letters_open_at). */
@@ -105,10 +102,12 @@ export default function LetterCard({ isOpen, remaining, target, onTarget, onRemo
       <Modal open={!!confirm} onClose={cancel} title={confirm?.kind === 'report' ? '이 장식을 신고할까요?' : '이 장식을 지울까요?'}>
         <form className="form" onSubmit={submit}>
           {confirm?.kind === 'report' ? (
-            <label className="field">신고 사유 (1~200자)
-              <textarea value={reason} onChange={(e) => { setReason(e.target.value); setErr('') }} rows={4} name="reason" autoComplete="off" placeholder="어떤 점이 문제인지 적어 주세요…" />
-              <span className={`letter__count${charCount(reason) > 200 ? ' letter__count--over' : ''}`}>{charCount(reason)}/200</span>
-            </label>
+            <div className="field">
+              <label htmlFor="report-reason">신고 사유 (1~200자)</label>
+              <textarea id="report-reason" value={reason} onChange={(e) => { setReason(e.target.value); setErr('') }} rows={4}
+                name="reason" autoComplete="off" placeholder="어떤 점이 문제인지 적어 주세요…" aria-describedby="report-count" />
+              <span id="report-count" className={`letter__count${charCount(reason.trim()) > 200 ? ' letter__count--over' : ''}`}>{charCount(reason.trim())}/200</span>
+            </div>
           ) : <p>지운 장식과 편지는 되돌릴 수 없어요.</p>}
           {err && <p className="msg" role="alert">{err}</p>}
           <button className="btn" type="submit" disabled={busy}>{confirm?.kind === 'report' ? '신고하기' : '지우기'}</button>
