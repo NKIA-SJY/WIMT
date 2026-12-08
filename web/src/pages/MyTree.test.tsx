@@ -18,6 +18,7 @@ vi.mock('../lib/api', () => ({
   getMyTree: () => getMyTree(), getMyLetters: () => getMyLetters(),
   deleteDecoration: (id: string) => deleteDecoration(id), reportDecoration: (id: string, r: string) => reportDecoration(id, r),
 }))
+vi.mock('../lib/share', () => ({ renderStory: vi.fn().mockResolvedValue(new Blob(['x'])), shareOrSave: vi.fn() }))
 vi.mock('../lib/supabase', () => ({ supabase: { auth: { signOut: vi.fn() } } }))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -230,4 +231,15 @@ it('after open, a deleted ornament leaves the mailbox list', async () => {
   expect(rows).toHaveLength(1)
   expect(rows[0].textContent).toContain('영희')
   expect(getMyLetters).toHaveBeenCalledTimes(1)
+})
+
+it('menu item "인스타 스토리" opens the story modal with the preview', async () => {
+  URL.createObjectURL = vi.fn(() => 'blob:s'); URL.revokeObjectURL = vi.fn()
+  await mount()
+  click(host.querySelector('button[aria-label="메뉴"]')!)
+  await act(async () => { btn('인스타 스토리').click() })
+  await flush()
+  const d = host.querySelector('dialog[open]')!
+  expect(d.querySelector('h2')!.textContent).toBe('인스타 스토리')
+  expect(d.querySelector('img.story__img')).not.toBeNull()
 })

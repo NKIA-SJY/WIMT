@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import LetterCard from '../components/LetterCard'
 import Menu from '../components/Menu'
 import Modal from '../components/Modal'
+import StoryShare from '../components/StoryShare'
 import TreeView from '../components/TreeView'
 import { getMyTree, type MyTree as MyTreeData } from '../lib/api'
 import { formatRemaining, remainingMs } from '../lib/countdown'
@@ -12,7 +13,7 @@ import './pages.css'
 import './mytree.css'
 
 type Tree = NonNullable<MyTreeData>
-type Notice = null | 'soon-story' | 'soon-delete'
+type Notice = null | 'story' | 'soon-delete'
 
 /** Clipboard API can be missing in in-app browsers: fall back to a hidden textarea. */
 async function copyText(text: string): Promise<boolean> {
@@ -85,10 +86,11 @@ export default function MyTree() {
     if (!key) return setOtherErr('트리 링크가 올바르지 않아요. 친구가 보낸 링크를 그대로 붙여 넣어 주세요.')
     nav(`/t/${key}`)
   }
-  async function copyLink() {
+  async function linkCopied() {
     const ok = await copyText(`${location.origin}/t/${tree!.share_key}`)
-    setCopied(ok ? '복사했어요' : '복사하지 못했어요. 주소창의 링크를 직접 복사해 주세요.')
+    return ok ? '복사했어요' : '복사하지 못했어요. 주소창의 링크를 직접 복사해 주세요.'
   }
+  async function copyLink() { setCopied(await linkCopied()) }
   async function logout() {
     await supabase.auth.signOut()
     nav('/', { replace: true })
@@ -129,7 +131,7 @@ export default function MyTree() {
         </form>
         <ul className="menu__list">
           <li><Link to="/sent" className="menu__item">내가 보낸 편지</Link></li>
-          <li><button className="menu__item" onClick={() => soon('soon-story')}>인스타 스토리</button></li>
+          <li><button className="menu__item" onClick={() => soon('story')}>인스타 스토리</button></li>
           <li><button className="menu__item" onClick={copyLink}>내 트리 링크 복사</button></li>
           <li><Link to="/setup" className="menu__item">트리 꾸미기 변경</Link></li>
           <li><button className="menu__item" onClick={logout}>로그아웃</button></li>
@@ -139,7 +141,8 @@ export default function MyTree() {
       </Menu>
 
       <LetterCard isOpen={isOpen} remaining={formatRemaining(left)} target={target} onTarget={setTarget} onRemoved={removed} />
-      <Modal open={notice === 'soon-story' || notice === 'soon-delete'} onClose={() => setNotice(null)} title="곧 열려요">
+      <StoryShare open={notice === 'story'} onClose={() => setNotice(null)} tree={tree} onCopy={linkCopied} />
+      <Modal open={notice === 'soon-delete'} onClose={() => setNotice(null)} title="곧 열려요">
         <p>조금만 기다려 주세요.</p>
       </Modal>
     </main>
