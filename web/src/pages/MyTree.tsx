@@ -20,7 +20,8 @@ async function copyText(text: string): Promise<boolean> {
   ta.value = text
   ta.setAttribute('readonly', '')
   ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'
-  document.body.append(ta)
+  // Inside the open dialog: everything outside a showModal() dialog is inert and may refuse selection.
+  ;(document.querySelector('dialog[open]') ?? document.body).append(ta)
   ta.select()
   try { return document.execCommand('copy') } catch { return false } finally { ta.remove() }
 }
@@ -96,7 +97,7 @@ export default function MyTree() {
   return (
     <main className="mytree">
       <header className="mytree__top">
-        <p className="auth__brand">What's In My Tree</p>
+        <p className="auth__brand" translate="no">What's In My Tree</p>
         <button className="mytree__menu" aria-label="메뉴" aria-haspopup="dialog" onClick={() => setMenu(true)}>
           <span aria-hidden="true">⋯</span>
         </button>
@@ -119,10 +120,10 @@ export default function MyTree() {
         <form className="menu__other" onSubmit={goOther}>
           <label className="field">남의 트리로 가기
             <input value={other} onChange={(e) => { setOther(e.target.value); setOtherErr('') }}
-              placeholder="받은 링크를 붙여 넣어요" autoComplete="off" autoCapitalize="none" spellCheck={false} />
+              name="tree-link" placeholder="받은 트리 링크를 붙여 넣어요…" autoComplete="off" autoCapitalize="none" spellCheck={false} />
           </label>
           <button className="btn" type="submit">가기</button>
-          <p className="msg" role="alert">{otherErr}</p>
+          {otherErr && <p className="msg" role="alert">{otherErr}</p>}
         </form>
         <ul className="menu__list">
           <li><Link to="/sent" className="menu__item">내가 보낸 편지</Link></li>
@@ -131,7 +132,7 @@ export default function MyTree() {
           <li><Link to="/setup" className="menu__item">트리 꾸미기 변경</Link></li>
           <li><button className="menu__item" onClick={logout}>로그아웃</button></li>
         </ul>
-        <p className="msg" role="status">{copied}</p>
+        {copied && <p className="msg" role="status">{copied}</p>}
         <button className="link menu__delete" onClick={() => soon('soon-delete')}>회원 탈퇴</button>
       </Menu>
 
