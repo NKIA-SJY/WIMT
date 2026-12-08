@@ -1,0 +1,12 @@
+.tv { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; width: 100%; height: 100%; min-height: 240px; cursor: grab; }
+.tv__zoom { position: absolute; inset: 0; display: grid; place-items: center; transform-origin: 50% 50%; will-change: transform; }
+.tv__box { position: relative; flex: none; justify-self: center; align-self: center; }
+.tv__fill, .tv__ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.tv__fill { mask-size: 100% 100%; mask-repeat: no-repeat; -webkit-mask-size: 100% 100%; }
+.tv__ink { object-fit: fill; }
+/* 48px is already >= 44px at the minimum zoom of 1; zoom only enlarges it. */
+.orn { position: absolute; width: 48px; height: 48px; transform: translate(-50%, -50%); padding: 0; margin: 0; border: 0; background: none; cursor: pointer; touch-action: none; }
+.orn img { display: block; width: 100%; height: 100%; pointer-events: none; }
+.orn:focus-visible { outline: 3px solid var(--c-primary); outline-offset: 2px; border-radius: 50%; }
+.orn--pending { pointer-events: none; filter: drop-shadow(0 0 6px var(--c-primary)); }
+.tv:focus-visible { outline: 3px solid var(--c-primary); outline-offset: -3px; }

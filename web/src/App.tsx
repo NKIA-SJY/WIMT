@@ -4,6 +4,7 @@ import Background from './components/Background'
 import SnowCanvas from './components/SnowCanvas'
 import Auth from './pages/Auth'
 import Reset from './pages/Reset'
+import Setup from './pages/Setup'
 import Verify from './pages/Verify'
 import { loginRedirect, rememberNext } from './lib/redirect'
 import { supabase } from './lib/supabase'
@@ -44,7 +45,7 @@ export default function App() {
         <Route path="/" element={<Auth />} />
         <Route path="/verify" element={<Verify />} />
         <Route path="/reset" element={<Reset />} />
-        <Route path="/setup" element={guarded('setup')} />
+        <Route path="/setup" element={<RequireAuth><Setup /></RequireAuth>} />
         <Route path="/me" element={guarded('me')} />
         <Route path="/t/:key" element={<Tree />} />
         <Route path="/t/:key/decorate" element={guarded('decorate')} />

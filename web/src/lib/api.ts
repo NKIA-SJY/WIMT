@@ -9,15 +9,16 @@ export class ApiError extends Error {
   }
 }
 
-export type Shape = string
+export type Shape = 'classic' | 'round' | 'slim'
+export type Color = 'red' | 'green' | 'ice' | 'ink' | 'gold'
 export type Deco = { id: string; image_key: string; x: number; y: number }
 export type MyTree = {
-  share_key: string; shape: string; color: string; owner_name: string; count: number
+  share_key: string; shape: Shape; color: Color; owner_name: string; count: number
   shape_locked: boolean; letters_open_at: string; write_close_at: string; server_now: string
   decorations: (Deco & { kind: 'preset' | 'frame' | 'drawn' })[]
 } | null
 export type TreeView = {
-  shape: string; color: string; owner_name: string; count: number; is_mine: boolean
+  shape: Shape; color: Color; owner_name: string; count: number; is_mine: boolean
   my_sent_count: number; closed: boolean; server_now: string; decorations: Deco[]
 }
 export type SendArgs = {
@@ -46,8 +47,8 @@ export async function getTreeByKey(key: string): Promise<TreeView> {
   return r
 }
 
-export const createTree = (shape: string, color: string) => rpc<string>('create_tree', { p_shape: shape, p_color: color })
-export const updateTree = (shape: string, color: string) => rpc<void>('update_tree', { p_shape: shape, p_color: color })
+export const createTree = (shape: Shape, color: Color) => rpc<string>('create_tree', { p_shape: shape, p_color: color })
+export const updateTree = (shape: Shape, color: Color) => rpc<void>('update_tree', { p_shape: shape, p_color: color })
 export const sendDecoration = (a: SendArgs) =>
   rpc<string>('send_decoration', {
     p_key: a.key, p_kind: a.kind, p_image_key: a.imageKey, p_x: a.x, p_y: a.y,
