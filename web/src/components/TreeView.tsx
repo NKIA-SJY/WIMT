@@ -25,7 +25,8 @@ export default function TreeView({ shape, color, decorations, onOrnamentTap, pla
   const view = useRef({ x: 0, y: 0, z: 1 })
   const ptrs = useRef(new Map<number, Pt>())
   const g = useRef({ moved: false, multi: false, start: { x: 0, y: 0 }, last: { x: 0, y: 0 }, d0: 1, z0: 1, c: { x: 0, y: 0 } })
-  const alpha = useRef<((x: number, y: number) => number) | null>(null)
+  // undefined = mask still loading (reject everything), null = unavailable (accept), fn = sampler
+  const alpha = useRef<((x: number, y: number) => number) | null | undefined>(undefined)
   const [pend, setPend] = useState<Pt | null>(null)
   const isPlacing = !!placing
 
@@ -40,14 +41,19 @@ export default function TreeView({ shape, color, decorations, onOrnamentTap, pla
   useEffect(() => {
     if (!isPlacing) return
     let live = true
+    alpha.current = undefined
     loadMask(shape).then((f) => { if (live) alpha.current = f })
-    return () => { live = false; alpha.current = null; setPend(null) }
+    return () => { live = false; alpha.current = undefined; setPend(null) }
   }, [isPlacing, shape])
+
+  // Mask alpha < .5 is outside the tree. Not loaded yet: reject. Failed/no canvas: accept.
+  // ponytail: cosmetic rule only (server does not enforce it); a broken mask must not block sending letters.
+  const allowed = (x: number, y: number) => alpha.current === null || (!!alpha.current && alpha.current(x, y) >= 0.5)
 
   function place(cx: number, cy: number) {
     if (!placing || !boxEl.current) return
     const { x, y } = toTreeCoords(cx, cy, boxEl.current.getBoundingClientRect())
-    if (alpha.current && alpha.current(x, y) < 0.5) return // outside the silhouette (mask alpha < .5)
+    if (!allowed(x, y)) return
     setPend({ x, y })
     placing.onPlace(x, y)
   }
@@ -103,7 +109,7 @@ export default function TreeView({ shape, color, decorations, onOrnamentTap, pla
     if (!placing || !boxEl.current) { v.x -= d[0] * 40; v.y -= d[1] * 40; return apply() }
     const cur = pend ?? { x: 0.5, y: 0.5 }
     const { x, y } = { x: Math.min(1, Math.max(0, cur.x + d[0] * 0.03)), y: Math.min(1, Math.max(0, cur.y + d[1] * 0.03)) }
-    if (alpha.current && alpha.current(x, y) < 0.5) return
+    if (!allowed(x, y)) return
     setPend({ x, y })
     placing.onPlace(x, y)
   }
@@ -114,7 +120,7 @@ export default function TreeView({ shape, color, decorations, onOrnamentTap, pla
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       <div ref={zoomEl} className="tv__zoom">
         <div ref={boxEl} className="tv__box" style={{ height: `${stageScale(stage) * 100}%`, aspectRatio: ASPECT[shape] }}>
-          <div className="tv__fill" style={{ background: fill, maskImage: `url(/trees/${shape}-mask.webp)` }} />
+          <div className="tv__fill" style={{ background: fill, maskImage: `url(/trees/${shape}-mask.webp)`, WebkitMaskImage: `url(/trees/${shape}-mask.webp)` }} />
           <img className="tv__ink" src={`/trees/${shape}-ink.webp`} alt="" draggable={false} />
           {decorations.map((d) => {
             const pos = { left: `${d.x * 100}%`, top: `${d.y * 100}%` }

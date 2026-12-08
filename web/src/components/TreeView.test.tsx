@@ -2,8 +2,11 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
+import * as math from '../lib/treeMath'
 import TreeView from './TreeView'
 import { clamp, clampPan, pinchZoom, toTreeCoords } from '../lib/treeMath'
+
+vi.mock('../lib/treeMath', async (orig) => ({ ...(await orig<typeof import('../lib/treeMath')>()), loadMask: vi.fn() }))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -55,4 +58,28 @@ it('math helpers', () => {
   expect(clampPan(500, 300, 100)).toBe(100)
   expect(clampPan(-500, 300, 100)).toBe(-100)
   expect(clampPan(40, 80, 100)).toBe(0)
+})
+
+type Sampler = ((x: number, y: number) => number) | null
+async function tapAt(mask: Promise<Sampler>, resolveFirst: boolean, x: number, y: number) {
+  vi.mocked(math.loadMask).mockReturnValue(mask)
+  const onPlace = vi.fn()
+  mount(<TreeView shape="classic" color="red" decorations={[]} placing={{ image_key: 'preset-01', onPlace }} />)
+  host.querySelector('.tv__box')!.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect
+  if (resolveFirst) await act(async () => { await mask })
+  const fire = (t: string) => act(() => { host.querySelector('.tv')!.dispatchEvent(new MouseEvent(t, { bubbles: true, clientX: x, clientY: y })) })
+  fire('pointerdown'); fire('pointerup')
+  return onPlace
+}
+
+it('placing: rejects everything while the mask is still loading', async () => {
+  expect(await tapAt(new Promise(() => {}), false, 50, 50)).not.toHaveBeenCalled()
+})
+it('placing: rejects alpha < .5, accepts alpha 1 with 0-1 coords', async () => {
+  expect(await tapAt(Promise.resolve(() => 0), true, 50, 50)).not.toHaveBeenCalled()
+  act(() => root!.unmount()); host.remove()
+  expect(await tapAt(Promise.resolve(() => 1), true, 25, 75)).toHaveBeenCalledWith(0.25, 0.75)
+})
+it('placing: accepts anywhere when the mask cannot load', async () => {
+  expect(await tapAt(Promise.resolve(null), true, 5, 5)).toHaveBeenCalledWith(0.05, 0.05)
 })
