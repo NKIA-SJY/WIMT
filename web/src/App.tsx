@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 import Background from './components/Background'
 import SnowCanvas from './components/SnowCanvas'
-import { rememberNext } from './lib/redirect'
+import { loginRedirect, rememberNext } from './lib/redirect'
 import { supabase } from './lib/supabase'
 
 // Placeholders: Tasks 10-19 replace these with pages/*.tsx.
@@ -21,7 +21,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
   if (signedIn === null) return null
   if (!signedIn) {
     rememberNext(pathname + search)
-    return <Navigate to="/" replace />
+    return <Navigate to={loginRedirect(pathname + search)} replace />
   }
   return children
 }

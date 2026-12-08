@@ -4,10 +4,11 @@ type Flake = { x: number; y: number; r: number; v: number; ph: number }
 
 export default function SnowCanvas() {
   const ref = useRef<HTMLCanvasElement>(null)
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 
   useEffect(() => {
-    const canvas = ref.current!
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const canvas = ref.current
+    if (!canvas) return
     const ctx = canvas.getContext('2d')!
     const dpr = window.devicePixelRatio || 1
     let w = 0, h = 0, raf = 0
@@ -51,5 +52,6 @@ export default function SnowCanvas() {
     }
   }, [])
 
+  if (reduced) return null
   return <canvas ref={ref} aria-hidden="true" style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 50 }} />
 }

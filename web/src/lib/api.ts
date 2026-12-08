@@ -41,6 +41,7 @@ export const getMyTree = () => rpc<MyTree>('get_my_tree')
 
 export async function getTreeByKey(key: string): Promise<TreeView> {
   const r = await rpc<TreeView | { error: string }>('get_tree_by_key', { p_key: key })
+  if (!r || typeof r !== 'object') throw new ApiError('unknown')
   if ('error' in r) throw new ApiError(r.error)
   return r
 }

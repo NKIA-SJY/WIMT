@@ -4,6 +4,9 @@ const KEY = 'next'
 export const safeNext = (p: unknown): string | null =>
   typeof p === 'string' && /^\/(?![/\\])/.test(p) ? p : null
 
+/** Guard target: keeps the return path in the URL so it survives a webview switch. */
+export const loginRedirect = (path: string) => `/?next=${encodeURIComponent(safeNext(path) ?? '/me')}`
+
 export const rememberNext = (path: string) => {
   const p = safeNext(path)
   if (p) sessionStorage.setItem(KEY, p)
