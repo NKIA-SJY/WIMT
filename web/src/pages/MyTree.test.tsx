@@ -14,12 +14,14 @@ const getMyTree = vi.fn()
 const getMyLetters = vi.fn()
 const deleteDecoration = vi.fn()
 const reportDecoration = vi.fn()
+const deleteAccount = vi.fn()
+const signOut = vi.fn()
 vi.mock('../lib/api', () => ({
   getMyTree: () => getMyTree(), getMyLetters: () => getMyLetters(),
-  deleteDecoration: (id: string) => deleteDecoration(id), reportDecoration: (id: string, r: string) => reportDecoration(id, r),
+  deleteDecoration: (id: string) => deleteDecoration(id), reportDecoration: (id: string, r: string) => reportDecoration(id, r), deleteAccount: () => deleteAccount(),
 }))
 vi.mock('../lib/share', () => ({ renderStory: vi.fn().mockResolvedValue(new Blob(['x'])), shareOrSave: vi.fn() }))
-vi.mock('../lib/supabase', () => ({ supabase: { auth: { signOut: vi.fn() } } }))
+vi.mock('../lib/supabase', () => ({ supabase: { auth: { signOut: () => signOut() } } }))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -34,6 +36,7 @@ async function mount() {
       <Routes>
         <Route path="/me" element={<MyTree />} />
         <Route path="/t/:key" element={<p>TREE PAGE</p>} />
+        <Route path="/" element={<p>HOME PAGE</p>} />
       </Routes>
     </MemoryRouter>))
   await flush(); await flush()
@@ -46,6 +49,8 @@ beforeEach(() => {
   getMyLetters.mockReset().mockResolvedValue([{ decoration_id: 'd1', sender_display_name: '민수', body: '<b>굵게</b>\n둘째 줄', created_at: '2026-12-20T00:00:00Z' }])
   deleteDecoration.mockReset().mockResolvedValue(undefined)
   reportDecoration.mockReset().mockResolvedValue(undefined)
+  deleteAccount.mockReset().mockResolvedValue(undefined)
+  signOut.mockReset().mockResolvedValue({ error: { message: 'user gone' } })
   // jsdom has no <dialog> modal support.
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', '') }
   HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); this.dispatchEvent(new Event('close')) }
@@ -242,4 +247,49 @@ it('menu item "인스타 스토리" opens the story modal with the preview', asy
   const d = host.querySelector('dialog[open]')!
   expect(d.querySelector('h2')!.textContent).toBe('인스타 스토리')
   expect(d.querySelector('img.story__img')).not.toBeNull()
+})
+
+function typeDelete(v: string) {
+  const input = host.querySelector<HTMLInputElement>('input[name="confirm-delete"]')!
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, v)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+async function openDelete() {
+  await mount()
+  click(host.querySelector('button[aria-label="메뉴"]')!)
+  click(btn('회원 탈퇴'))
+}
+
+it('delete: confirm stays disabled until "탈퇴" is typed', async () => {
+  await openDelete()
+  expect(host.textContent).toContain('내 트리와 받은 편지가 모두 지워지고 되돌릴 수 없어요')
+  expect(host.textContent).toContain('2027년 1월 31일까지 보관돼요')
+  expect(btn('회원 탈퇴하기').disabled).toBe(true)
+  typeDelete('탈')
+  expect(btn('회원 탈퇴하기').disabled).toBe(true)
+  typeDelete('탈퇴')
+  expect(btn('회원 탈퇴하기').disabled).toBe(false)
+})
+
+it('delete success: deleteAccount once, then signOut (error ignored), then /', async () => {
+  await openDelete()
+  typeDelete('탈퇴')
+  click(btn('회원 탈퇴하기')); click(btn('회원 탈퇴하기'))
+  await flush(); await flush(); await flush()
+  expect(deleteAccount).toHaveBeenCalledTimes(1)
+  expect(signOut).toHaveBeenCalledTimes(1)
+  expect(host.textContent).toContain('HOME PAGE')
+})
+
+it('delete failure: shows the error, keeps the session', async () => {
+  deleteAccount.mockRejectedValue({ code: 'rate_limited' })
+  await openDelete()
+  typeDelete('탈퇴')
+  click(btn('회원 탈퇴하기'))
+  await flush(); await flush()
+  expect(host.querySelector('dialog [role="alert"]')!.textContent).toContain('너무 많이 시도했어요')
+  expect(signOut).not.toHaveBeenCalled()
+  expect(btn('회원 탈퇴하기').disabled).toBe(false)
 })

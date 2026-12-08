@@ -1,19 +1,21 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import LetterCard from '../components/LetterCard'
 import Menu from '../components/Menu'
 import Modal from '../components/Modal'
 import StoryShare from '../components/StoryShare'
 import TreeView from '../components/TreeView'
-import { getMyTree, type MyTree as MyTreeData } from '../lib/api'
+import { deleteAccount, getMyTree, type MyTree as MyTreeData } from '../lib/api'
+import { messageFor } from '../lib/errors'
 import { formatRemaining, remainingMs } from '../lib/countdown'
 import { extractShareKey } from '../lib/keys'
+import { leaving } from '../lib/redirect'
 import { supabase } from '../lib/supabase'
 import './pages.css'
 import './mytree.css'
 
 type Tree = NonNullable<MyTreeData>
-type Notice = null | 'story' | 'soon-delete'
+type Notice = null | 'story' | 'delete'
 
 /** Clipboard API can be missing in in-app browsers: fall back to a hidden textarea. */
 async function copyText(text: string): Promise<boolean> {
@@ -40,6 +42,10 @@ export default function MyTree() {
   const [other, setOther] = useState('')
   const [otherErr, setOtherErr] = useState('')
   const [copied, setCopied] = useState('')
+  const [typed, setTyped] = useState('')
+  const [deleting, setDeleting] = useState(false)
+  const deletingRef = useRef(false)
+  const [deleteErr, setDeleteErr] = useState('')
 
   const load = useCallback(() => {
     setFailed(false)
@@ -95,7 +101,23 @@ export default function MyTree() {
     await supabase.auth.signOut()
     nav('/', { replace: true })
   }
-  const soon = (n: Notice) => { setMenu(false); setNotice(n) }
+  async function removeAccount() {
+    if (deletingRef.current) return
+    deletingRef.current = true; setDeleting(true); setDeleteErr('')
+    try {
+      await deleteAccount()
+    } catch (e) {
+      setDeleteErr(messageFor((e as { code?: string })?.code ?? ''))
+      deletingRef.current = false; setDeleting(false)
+      return
+    }
+    // The user no longer exists, so signOut may fail; the local session is cleared either way.
+    leaving.on = true // RequireAuth then sends us to plain / instead of /?next=/me
+    try { await supabase.auth.signOut() } catch { /* ignore */ }
+    try { sessionStorage.clear() } catch { /* storage disabled */ }
+    nav('/', { replace: true })
+  }
+  const soon = (n: Notice) => { setMenu(false); setNotice(n); setTyped(''); setDeleteErr('') }
   const close = () => { setMenu(false); setOtherErr(''); setCopied('') }
 
   return (
@@ -137,13 +159,19 @@ export default function MyTree() {
           <li><button className="menu__item" onClick={logout}>로그아웃</button></li>
         </ul>
         {copied && <p className="msg" role="status">{copied}</p>}
-        <button className="link menu__delete" onClick={() => soon('soon-delete')}>회원 탈퇴</button>
+        <button className="link menu__delete" onClick={() => soon('delete')}>회원 탈퇴</button>
       </Menu>
 
       <LetterCard isOpen={isOpen} remaining={formatRemaining(left)} target={target} onTarget={setTarget} onRemoved={removed} />
       <StoryShare open={notice === 'story'} onClose={() => setNotice(null)} tree={tree} onCopy={linkCopied} />
-      <Modal open={notice === 'soon-delete'} onClose={() => setNotice(null)} title="곧 열려요">
-        <p>조금만 기다려 주세요.</p>
+      <Modal open={notice === 'delete'} onClose={() => !deleting && setNotice(null)} title="회원 탈퇴">
+        <p>내 트리와 받은 편지가 모두 지워지고 되돌릴 수 없어요.</p>
+        <p>내가 보낸 편지는 2027년 1월 31일까지 보관돼요.</p>
+        <label className="field">계속하려면 “탈퇴”를 입력해 주세요
+          <input value={typed} onChange={(e) => setTyped(e.target.value)} name="confirm-delete" autoComplete="off" spellCheck={false} />
+        </label>
+        {deleteErr && <p className="msg" role="alert">{deleteErr}</p>}
+        <button className="btn" disabled={typed.trim() !== '탈퇴' || deleting} onClick={() => void removeAccount()}>회원 탈퇴하기</button>
       </Modal>
     </main>
   )

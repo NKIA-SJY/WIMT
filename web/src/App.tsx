@@ -3,18 +3,17 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import Background from './components/Background'
 import SnowCanvas from './components/SnowCanvas'
 import Decorate from './pages/Decorate'
+import Admin from './pages/Admin'
 import Auth from './pages/Auth'
 import MyTree from './pages/MyTree'
+import Privacy from './pages/Privacy'
 import Reset from './pages/Reset'
 import Sent from './pages/Sent'
 import Setup from './pages/Setup'
 import Verify from './pages/Verify'
 import VisitTree from './pages/VisitTree'
-import { loginRedirect, rememberNext } from './lib/redirect'
+import { leaving, loginRedirect, rememberNext } from './lib/redirect'
 import { supabase } from './lib/supabase'
-
-// Placeholders: Tasks 10-19 replace these with pages/*.tsx.
-const Page = (name: string) => () => <main style={{ padding: 'var(--gutter)' }}>{name}</main>
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null)
@@ -28,17 +27,12 @@ function RequireAuth({ children }: { children: ReactNode }) {
 
   if (signedIn === null) return null
   if (!signedIn) {
+    if (leaving.on) return <Navigate to="/" replace />
     rememberNext(pathname + search)
     return <Navigate to={loginRedirect(pathname + search)} replace />
   }
   return children
 }
-
-const guarded = (name: string) => {
-  const P = Page(name)
-  return <RequireAuth><P /></RequireAuth>
-}
-const Privacy = Page('privacy')
 
 export default function App() {
   return (
@@ -54,7 +48,7 @@ export default function App() {
         <Route path="/t/:key" element={<VisitTree />} />
         <Route path="/t/:key/decorate" element={<RequireAuth><Decorate /></RequireAuth>} />
         <Route path="/sent" element={<RequireAuth><Sent /></RequireAuth>} />
-        <Route path="/admin" element={guarded('admin')} />
+        <Route path="/admin" element={<RequireAuth><Admin /></RequireAuth>} />
         <Route path="/privacy" element={<Privacy />} />
       </Routes>
     </BrowserRouter>

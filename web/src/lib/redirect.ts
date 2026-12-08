@@ -18,3 +18,6 @@ export function consumeNext(fromUrl?: string | null): string {
   sessionStorage.removeItem(KEY)
   return safeNext(fromUrl) ?? safeNext(stored) ?? '/me'
 }
+
+/** Set by account deletion: the next sign-out is deliberate, so RequireAuth must not remember the page. */
+export const leaving = { on: false }
