@@ -7,6 +7,7 @@ import MyTree from './pages/MyTree'
 import Reset from './pages/Reset'
 import Setup from './pages/Setup'
 import Verify from './pages/Verify'
+import VisitTree from './pages/VisitTree'
 import { loginRedirect, rememberNext } from './lib/redirect'
 import { supabase } from './lib/supabase'
 
@@ -35,7 +36,7 @@ const guarded = (name: string) => {
   const P = Page(name)
   return <RequireAuth><P /></RequireAuth>
 }
-const Tree = Page('tree'), Privacy = Page('privacy')
+const Privacy = Page('privacy')
 
 export default function App() {
   return (
@@ -48,7 +49,7 @@ export default function App() {
         <Route path="/reset" element={<Reset />} />
         <Route path="/setup" element={<RequireAuth><Setup /></RequireAuth>} />
         <Route path="/me" element={<RequireAuth><MyTree /></RequireAuth>} />
-        <Route path="/t/:key" element={<Tree />} />
+        <Route path="/t/:key" element={<VisitTree />} />
         <Route path="/t/:key/decorate" element={guarded('decorate')} />
         <Route path="/sent" element={guarded('sent')} />
         <Route path="/admin" element={guarded('admin')} />
