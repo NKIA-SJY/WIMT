@@ -285,11 +285,11 @@
       // Uncomment to customize email template
       "template": {
         "confirmation": {
-          "subject": "인증 코드",
+          "subject": "[산타] 인증 코드",
           "content_path": "./supabase/templates/confirmation.html"
         },
         "recovery": {
-          "subject": "비밀번호 재설정 코드",
+          "subject": "[산타] 비밀번호 재설정 코드",
           "content_path": "./supabase/templates/recovery.html"
         }
       },
