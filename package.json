@@ -1,0 +1,13 @@
+{
+  "name": "wimt",
+  "private": true,
+  "workspaces": [
+    "web",
+    "worker"
+  ],
+  "scripts": {
+    "test": "npm test --workspaces --if-present",
+    "test:db": "npx supabase test db",
+    "check:licenses": "node scripts/check-licenses.mjs"
+  }
+}
