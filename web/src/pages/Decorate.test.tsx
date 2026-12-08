@@ -24,8 +24,10 @@ vi.mock('../lib/api', () => ({
 }))
 // The photo fitting needs canvas and createImageBitmap, which jsdom lacks: a stub hands over a finished Blob.
 vi.mock('../components/FramePhoto', () => ({
-  default: (p: { onReady: (b: Blob) => void; onNext: () => void; onBack: () => void }) => (
+  default: (p: { onReady: (b: Blob) => void; onNext: () => void; onBack: () => void; onFit: (f: unknown) => void; onFrame: (k: string) => void }) => (
     <div id="fp"><button id="fp-ready" onClick={() => { p.onReady(new Blob(['x'], { type: 'image/webp' })); p.onNext() }}>사진 완성</button>
+      <button id="fp-fit" onClick={() => p.onFit({ z: 1.5, ox: 0, oy: 0 })}>fit</button>
+      <button id="fp-frame" onClick={() => p.onFrame('star')}>frame</button>
       <button onClick={p.onBack}>이전</button></div>),
 }))
 // The real TreeView needs a mask canvas; here a button stands in for a tap on the tree.
@@ -248,7 +250,52 @@ it('frame: a failed upload shows its message and retries the upload', async () =
   expect(sendDecoration).toHaveBeenCalledTimes(1)
 })
 
-it('frame step after a reload (blob gone) asks for the photo again instead of skipping ahead', async () => {
+it('reload on a frame draft (photo gone): back to the photo step, letter text kept, no skipping ahead', async () => {
+  sessionStorage.setItem(`decorate-draft:${KEY}`, JSON.stringify({ kind: 'frame', frame: 'heart', uploadKey: '', name: '수진', body: '긴 편지' }))
   await mount({ step: 'letter' })
-  expect(host.querySelector('h1')!.textContent).toBe('어떤 장식을 달까요?')
+  expect(host.querySelector('h1')!.textContent).toBe('틀에 사진을 넣어요')
+  expect(host.querySelector('textarea')).toBeNull()
+  await click(host.querySelector('#fp-ready')!)
+  expect(ta().value).toBe('긴 편지'); expect(nameInput().value).toBe('수진')
+})
+
+it('changing the fit or frame after a failed send drops the stored key; the next send uploads again', async () => {
+  sendDecoration.mockRejectedValueOnce(new ApiError('daily_limit'))
+  await toFramePlace()
+  await click(btn('여기에 달기'))
+  const stored = () => JSON.parse(sessionStorage.getItem(`decorate-draft:${KEY}`)!).uploadKey
+  expect(stored()).toBe(UKEY)
+  await click(btn('이전')); await click(btn('이전')) // place -> letter -> frame
+  expect(host.querySelector('#fp')).not.toBeNull()
+  await click(host.querySelector('#fp-fit')!)
+  expect(stored()).toBe('')
+  await click(host.querySelector('#fp-ready')!)
+  await click(btn('다음')); await click(host.querySelector('#tap')!)
+  await click(btn('여기에 달기'))
+  expect(uploadImage).toHaveBeenCalledTimes(2)
+  expect(host.textContent).toContain('장식을 달았어요!')
+})
+
+it('lost response: retry with the used key gets bad_input, my_sent_count rose -> success, one upload', async () => {
+  sendDecoration.mockRejectedValueOnce(new ApiError('unknown')).mockRejectedValueOnce(new ApiError('bad_input'))
+  await toFramePlace()
+  await click(btn('여기에 달기'))
+  expect(host.querySelector('[role="alert"]')).not.toBeNull()
+  getTreeByKey.mockResolvedValue({ ...base, my_sent_count: 1 })
+  await click(btn('여기에 달기'))
+  expect(host.textContent).toContain('장식을 달았어요!')
+  expect(uploadImage).toHaveBeenCalledTimes(1)
+  expect(sessionStorage.getItem(`decorate-draft:${KEY}`)).toBeNull()
+})
+
+it('bad_input on the reused key with an unchanged count: error shown, key dropped, next retry uploads again', async () => {
+  sendDecoration.mockRejectedValueOnce(new ApiError('unknown')).mockRejectedValueOnce(new ApiError('bad_input'))
+  await toFramePlace()
+  await click(btn('여기에 달기'))
+  await click(btn('여기에 달기'))
+  expect(host.querySelector('[role="alert"]')!.textContent).toContain('입력 내용을 다시 확인해 주세요')
+  expect(JSON.parse(sessionStorage.getItem(`decorate-draft:${KEY}`)!).uploadKey).toBe('')
+  await click(btn('여기에 달기'))
+  expect(uploadImage).toHaveBeenCalledTimes(2)
+  expect(host.textContent).toContain('장식을 달았어요!')
 })

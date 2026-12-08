@@ -44,10 +44,14 @@ export function composeFrame(photo: ImageBitmap, fit: Fit, frame: FrameKey, size
 export async function encodeUnderLimit(canvas: HTMLCanvasElement, retried = false): Promise<Blob> {
   const first = await toBlob(canvas, 'image/webp', QUALITIES[0])
   if (first.type === 'image/webp') {
-    const rest = await Promise.all(QUALITIES.slice(1).map((q) => toBlob(canvas, 'image/webp', q)))
-    const all = [first, ...rest]
-    const i = pickQuality(all.map((b) => b.size), WEBP_LIMIT)
-    if (i >= 0) return all[i]
+    // Ladder: stop at the first quality that fits, so a phone does not encode all nine.
+    const sizes = [first.size]
+    let best = first
+    for (let i = 0; pickQuality(sizes, WEBP_LIMIT) < 0 && i + 1 < QUALITIES.length; i++) {
+      best = await toBlob(canvas, 'image/webp', QUALITIES[i + 1])
+      sizes.push(best.size)
+    }
+    if (pickQuality(sizes, WEBP_LIMIT) >= 0) return best
   } else if (first.size <= PNG_LIMIT) return first // Safari: no WebP encoder, PNG came back
   if (retried) throw new ApiError('bad_image')
   const small = Object.assign(document.createElement('canvas'), { width: 192, height: 192 })

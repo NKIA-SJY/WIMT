@@ -32,6 +32,7 @@ export default function FramePhoto({ frame, onFrame, photo, onPhoto, fit, onFit,
   const ptrs = useRef(new Map<number, Pt>())
   const pinch = useRef({ z0: 1, d0: 1, c: { x: 0, y: 0 } })
   const fitRef = useRef(fit)
+  const making = useRef(false)
   useEffect(() => { fitRef.current = fit }, [fit])
 
   useEffect(() => { if (cv.current) drawFrame(cv.current, photo, fit, frame) }, [photo, fit, frame])
@@ -46,10 +47,11 @@ export default function FramePhoto({ frame, onFrame, photo, onPhoto, fit, onFit,
   }
 
   async function next() {
-    if (!photo || busy) return
+    if (!photo || busy || making.current) return
     if (ready) return onNext()
+    making.current = true
     setError(''); setBusy('make')
-    try { onReady(await encodeUnderLimit(composeFrame(photo, fitRef.current, frame))); onNext() } catch (e) { setError(messageFor(e instanceof ApiError ? e.code : 'bad_image')) } finally { setBusy('') }
+    try { onReady(await encodeUnderLimit(composeFrame(photo, fitRef.current, frame))); onNext() } catch (e) { setError(messageFor(e instanceof ApiError ? e.code : 'bad_image')) } finally { making.current = false; setBusy('') }
   }
 
   function down(e: PointerEvent<HTMLCanvasElement>) {
@@ -75,6 +77,7 @@ export default function FramePhoto({ frame, onFrame, photo, onPhoto, fit, onFit,
       set({ ...z, ox: z.ox + dx, oy: z.oy + dy })
     }
   }
+  // Up, cancel and lost capture all end a pointer; a stale entry would turn the next single touch into a pinch.
   const up = (e: PointerEvent<HTMLCanvasElement>) => { ptrs.current.delete(e.pointerId) }
   function key(e: KeyboardEvent) {
     const f = fitRef.current
@@ -99,7 +102,7 @@ export default function FramePhoto({ frame, onFrame, photo, onPhoto, fit, onFit,
       </div>
       <canvas ref={cv} className="frame__stage" width={PREVIEW} height={PREVIEW} tabIndex={photo ? 0 : -1}
         role={photo ? 'group' : 'img'} aria-label={photo ? '사진 위치 조정. 끌어서 옮기고 두 손가락이나 더하기, 빼기 키로 크기를 바꿔요' : `${FRAME_LABELS[frame]} 틀`}
-        onKeyDown={key} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
+        onKeyDown={key} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} />
       <div className="frame__tools">
         <button type="button" className="btn btn--ghost frame__zoom" aria-label="사진 줄이기" disabled={!photo} onClick={() => zoom(1 / 1.25)}>−</button>
         <label className="btn btn--ghost frame__file">

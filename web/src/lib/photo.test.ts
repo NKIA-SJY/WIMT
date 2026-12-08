@@ -23,6 +23,7 @@ it('4000x3000 is decoded again with resizeWidth 1024; the full bitmap is closed'
   vi.stubGlobal('createImageBitmap', cib)
   const r = await loadPhoto(new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
   expect(cib).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ resizeWidth: 1024, resizeHeight: 768, imageOrientation: 'from-image' }))
+  expect(cib.mock.calls[0][1]).toEqual({ imageOrientation: 'from-image' }) // EXIF rotation applies to the size probe too
   expect(full.close).toHaveBeenCalled()
   expect(r.width).toBe(1024)
 })
@@ -31,4 +32,18 @@ it('a photo already <= 1024 is used as decoded, once', async () => {
   const cib = vi.fn().mockResolvedValue(one); vi.stubGlobal('createImageBitmap', cib)
   expect(await loadPhoto(new File(['x'], 'a.png', { type: 'image/png' }))).toBe(one)
   expect(cib).toHaveBeenCalledTimes(1)
+})
+
+it('canvas fallback: a browser that ignores resize options is shrunk through a canvas', async () => {
+  const full = bmp(4000, 3000), ignored = bmp(4000, 3000), out = bmp(1024, 768)
+  const cib = vi.fn()
+    .mockResolvedValueOnce(full).mockResolvedValueOnce(ignored).mockResolvedValueOnce(out)
+  vi.stubGlobal('createImageBitmap', cib)
+  const drawImage = vi.fn(), cv = { width: 0, height: 0, getContext: () => ({ drawImage }) }
+  vi.stubGlobal('document', { createElement: () => cv })
+  const r = await loadPhoto(new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
+  expect(drawImage).toHaveBeenCalledWith(ignored, 0, 0, 1024, 768)
+  expect(ignored.close).toHaveBeenCalled()
+  expect(cib).toHaveBeenLastCalledWith(cv)
+  expect(r).toBe(out)
 })

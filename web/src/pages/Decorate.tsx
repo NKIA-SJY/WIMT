@@ -115,6 +115,7 @@ function DecorateFor() {
     if (sendingRef.current || !pos || !tree) return
     sendingRef.current = true
     setSending(true); setError('')
+    const reused = kind === 'frame' && !!draft.uploadKey // this key went through an earlier send call
     try {
       let imageKey = preset
       if (kind === 'frame') {
@@ -129,7 +130,19 @@ function DecorateFor() {
       try { sessionStorage.removeItem(draftKey(key)) } catch { /* the decoration is already sent; never report an error for it */ }
       setSent({ ...pos, imageKey })
     } catch (e) {
-      setError(messageFor(e instanceof ApiError ? e.code : 'unknown'))
+      const code = e instanceof ApiError ? e.code : 'unknown'
+      // A reused key rejected as bad_input is either a send whose response was lost (it did go through) or a key that is no longer usable.
+      // ponytail: judged by my_sent_count rising since load; a send from another tab in between would read as success.
+      if (reused && code === 'bad_input') {
+        const fresh = await getTreeByKey(key).catch(() => null)
+        if (fresh && fresh.my_sent_count > tree.my_sent_count) {
+          try { sessionStorage.removeItem(draftKey(key)) } catch { /* already sent */ }
+          setSent({ ...pos, imageKey: draft.uploadKey })
+          return
+        }
+        if (fresh) setDraft((d) => ({ ...d, uploadKey: '' })) // next try uploads again
+      }
+      setError(messageFor(code))
     } finally {
       sendingRef.current = false
       setSending(false)
