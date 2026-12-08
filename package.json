@@ -6,8 +6,9 @@
     "worker"
   ],
   "scripts": {
-    "test": "npm test --workspaces --if-present",
+    "test": "npm run test:scripts && npm test --workspaces --if-present",
     "test:db": "npx supabase test db",
-    "check:licenses": "node scripts/check-licenses.mjs"
+    "check:licenses": "node scripts/check-licenses.mjs",
+    "test:scripts": "node scripts/check-licenses.test.mjs"
   }
 }
