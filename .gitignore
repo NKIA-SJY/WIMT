@@ -8,3 +8,5 @@ output/
 supabase/.temp
 .claude/
 skills-lock.json
+.dev.vars
+.dev.vars.*

@@ -1,3 +1,13 @@
 name = "tree-worker"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "tree-ornaments"
+
+# Local-dev placeholders; production values are set at deploy time.
+[vars]
+SUPABASE_URL = "http://127.0.0.1:54321"
+SUPABASE_ANON_KEY = "local-dev-anon-key-placeholder"
+ALLOWED_ORIGIN = "http://localhost:5173"
