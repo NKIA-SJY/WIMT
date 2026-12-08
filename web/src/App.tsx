@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 import Background from './components/Background'
 import SnowCanvas from './components/SnowCanvas'
+import Decorate from './pages/Decorate'
 import Auth from './pages/Auth'
 import MyTree from './pages/MyTree'
 import Reset from './pages/Reset'
@@ -50,7 +51,7 @@ export default function App() {
         <Route path="/setup" element={<RequireAuth><Setup /></RequireAuth>} />
         <Route path="/me" element={<RequireAuth><MyTree /></RequireAuth>} />
         <Route path="/t/:key" element={<VisitTree />} />
-        <Route path="/t/:key/decorate" element={guarded('decorate')} />
+        <Route path="/t/:key/decorate" element={<RequireAuth><Decorate /></RequireAuth>} />
         <Route path="/sent" element={guarded('sent')} />
         <Route path="/admin" element={guarded('admin')} />
         <Route path="/privacy" element={<Privacy />} />

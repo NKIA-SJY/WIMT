@@ -1,0 +1,171 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { ApiError } from '../lib/api'
+import Decorate from './Decorate'
+
+const KEY = 'K'.repeat(22)
+const base = {
+  shape: 'classic', color: 'red', owner_name: '<b>민지</b>', count: 3, is_mine: false, my_sent_count: 0,
+  closed: false, server_now: '2026-12-10T00:00:00Z', decorations: [],
+}
+const getTreeByKey = vi.fn()
+const getMyTree = vi.fn()
+const sendDecoration = vi.fn()
+vi.mock('../lib/api', () => ({
+  getTreeByKey: (k: string) => getTreeByKey(k),
+  getMyTree: () => getMyTree(),
+  sendDecoration: (a: unknown) => sendDecoration(a),
+  ApiError: class extends Error { code: string; constructor(c: string) { super(c); this.code = c } },
+}))
+// The real TreeView needs a mask canvas; here a button stands in for a tap on the tree.
+vi.mock('../components/TreeView', () => ({
+  default: ({ placing }: { placing?: { onPlace: (x: number, y: number) => void } }) =>
+    placing ? <button id="tap" onClick={() => placing.onPlace(0.4, 0.6)}>tap</button> : <div id="tree" />,
+}))
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+let root: Root, host: HTMLElement
+const Where = () => { const l = useLocation(); return <p id="where">{l.pathname}</p> }
+async function flush() { for (let i = 0; i < 4; i++) await act(async () => { await Promise.resolve() }) }
+async function mount(state?: object) {
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  act(() => root.render(
+    <MemoryRouter initialEntries={[{ pathname: `/t/${KEY}/decorate`, state }]}>
+      <Routes>
+        <Route path="/t/:key/decorate" element={<Decorate />} />
+        <Route path="*" element={<Where />} />
+      </Routes>
+    </MemoryRouter>))
+  await flush()
+}
+const btn = (t: string) => [...host.querySelectorAll('button')].find((b) => b.textContent === t) as HTMLButtonElement
+const click = async (el: Element) => { await act(async () => { (el as HTMLElement).click() }); await flush() }
+async function type(el: HTMLInputElement | HTMLTextAreaElement, v: string) {
+  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, v)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+const ta = () => host.querySelector('textarea')!
+const nameInput = () => host.querySelector('input:not([type=radio])') as HTMLInputElement
+async function toLetter() {
+  await click(host.querySelector('input[type=radio][value="preset-03"]')!)
+  await click(btn('다음'))
+}
+async function toPlace(text = '안녕') {
+  await toLetter()
+  await type(nameInput(), '수진'); await type(ta(), text)
+  await click(btn('다음'))
+}
+
+beforeEach(() => {
+  sessionStorage.clear()
+  getTreeByKey.mockReset().mockResolvedValue(base)
+  getMyTree.mockReset().mockResolvedValue(null)
+  sendDecoration.mockReset().mockResolvedValue('id')
+})
+afterEach(() => { act(() => root.unmount()); host.remove() })
+
+it('preset grid has named radios; 다음 needs a choice', async () => {
+  await mount()
+  expect(host.querySelectorAll('input[type=radio]').length).toBe(8)
+  expect(host.textContent).toContain('지팡이 사탕')
+  expect(host.textContent).not.toContain('틀')
+  expect(btn('다음').disabled).toBe(true)
+})
+
+it('1000 emoji pass, 1001 block; newline counts as 1', async () => {
+  await mount(); await toLetter()
+  await type(nameInput(), '수진')
+  await type(ta(), '😀'.repeat(1000))
+  expect(host.textContent).toContain('1000/1000자')
+  expect(btn('다음').disabled).toBe(false)
+  await type(ta(), '😀'.repeat(999) + '\n')
+  expect(btn('다음').disabled).toBe(false)
+  await type(ta(), '😀'.repeat(1001))
+  expect(btn('다음').disabled).toBe(true)
+  expect(host.textContent).toContain('1자 넘었어요')
+  expect(ta().value.length).toBe(2002) // never truncated
+})
+
+it('whitespace-only body and empty name block 다음', async () => {
+  await mount(); await toLetter()
+  await type(nameInput(), '수진'); await type(ta(), ' \n\t ')
+  expect(btn('다음').disabled).toBe(true)
+  await type(ta(), '안녕'); await type(nameInput(), '  ')
+  expect(btn('다음').disabled).toBe(true)
+})
+
+it('shows the mandatory notice', async () => {
+  await mount(); await toLetter()
+  expect(host.textContent).toContain("편지는 12월 25일부터 트리 주인만 볼 수 있으며, 운영자는 열람하지 않습니다. 보낸 편지는 '내가 보낸 편지'에서 본인도 볼 수 있습니다.")
+})
+
+it('prefills the name from get_my_tree', async () => {
+  getMyTree.mockResolvedValue({ owner_name: '하늘' })
+  await mount(); await toLetter()
+  expect(nameInput().value).toBe('하늘')
+})
+
+it('place: 여기에 달기 disabled until placed; double click sends once with the last position', async () => {
+  let done!: () => void
+  sendDecoration.mockReturnValue(new Promise<string>((r) => { done = () => r('id') }))
+  await mount(); await toPlace('안녕\n😀')
+  expect(btn('여기에 달기').disabled).toBe(true)
+  await click(host.querySelector('#tap')!)
+  const go = btn('여기에 달기')
+  expect(go.disabled).toBe(false)
+  await act(async () => { go.click(); go.click() })
+  expect(sendDecoration).toHaveBeenCalledTimes(1)
+  expect(sendDecoration).toHaveBeenCalledWith({ key: KEY, kind: 'preset', imageKey: 'preset-03', x: 0.4, y: 0.6, displayName: '수진', body: '안녕\n😀' })
+  await act(async () => { done() }); await flush()
+  expect(host.textContent).toContain('장식을 달았어요!')
+  expect(host.textContent).toContain('12월 25일에 <b>민지</b>님이 읽을 수 있어요')
+  expect(host.textContent).toContain('내 트리 만들기/보기')
+  expect(host.textContent).toContain('트리로 돌아가기')
+  expect(sessionStorage.getItem(`decorate-draft:${KEY}`)).toBeNull()
+})
+
+it('server error stays on placement with the message, then can retry', async () => {
+  sendDecoration.mockRejectedValueOnce(new ApiError('daily_limit'))
+  await mount(); await toPlace()
+  await click(host.querySelector('#tap')!)
+  await click(btn('여기에 달기'))
+  expect(host.querySelector('[role="alert"]')!.textContent).toContain('오늘 보낼 수 있는 장식을 모두 사용했어요')
+  expect(btn('여기에 달기').disabled).toBe(false)
+  await click(btn('여기에 달기'))
+  expect(host.textContent).toContain('장식을 달았어요!')
+})
+
+it('draft is restored from sessionStorage after a remount', async () => {
+  await mount(); await toLetter()
+  await type(nameInput(), '수진'); await type(ta(), '긴 편지')
+  act(() => root.unmount()); host.remove()
+  await mount()
+  expect((host.querySelector('input[value="preset-03"]') as HTMLInputElement).checked).toBe(true)
+  await click(btn('다음'))
+  expect(ta().value).toBe('긴 편지'); expect(nameInput().value).toBe('수진')
+})
+
+it('own tree goes to /me; closed or 2 sent goes back to the tree', async () => {
+  getTreeByKey.mockResolvedValue({ ...base, is_mine: true })
+  await mount()
+  expect(host.querySelector('#where')!.textContent).toBe('/me')
+  act(() => root.unmount()); host.remove()
+  getTreeByKey.mockResolvedValue({ ...base, my_sent_count: 2 })
+  await mount()
+  expect(host.querySelector('#where')!.textContent).toBe(`/t/${KEY}`)
+})
+
+it('stale history step after a reload does not skip steps', async () => {
+  await mount({ step: 'place' })
+  expect(host.querySelector('h1')!.textContent).toBe('어떤 장식을 달까요?')
+  await click(host.querySelector('input[type=radio][value="preset-01"]')!)
+  expect(host.querySelector('h1')!.textContent).toBe('어떤 장식을 달까요?')
+})

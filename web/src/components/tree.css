@@ -1,6 +1,9 @@
 .tv { container-type: size; position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; width: 100%; height: 100%; min-height: 240px; cursor: grab; }
 .tv__zoom { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; transform-origin: 50% 50%; will-change: transform; }
 .tv__box { position: relative; flex: none; justify-self: center; align-self: center; }
+/* Stage 1 fits the box to the container. Fallback first: webviews without cq units (Safari < 16, Chrome < 105). */
+.tv[data-stage="1"] .tv__box { height: 100%; }
+@supports (height: 1cqh) { .tv[data-stage="1"] .tv__box { height: min(100cqh, calc(100cqw / var(--ar))); } }
 .tv__fill, .tv__ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .tv__fill { mask-size: 100% 100%; mask-repeat: no-repeat; -webkit-mask-size: 100% 100%; }
 .tv__ink { object-fit: fill; }

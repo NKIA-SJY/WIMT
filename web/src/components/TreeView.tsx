@@ -1,4 +1,4 @@
-import { type KeyboardEvent as RKeyboardEvent, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
+import { type CSSProperties, type KeyboardEvent as RKeyboardEvent, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import type { Color, Shape } from '../lib/api'
 import { stageScale, treeStage } from '../lib/stage'
 import { ASPECT, clampPan, COLORS, loadMask, pinchZoom, toTreeCoords } from '../lib/treeMath'
@@ -119,7 +119,7 @@ export default function TreeView({ shape, color, decorations, onOrnamentTap, pla
     <div ref={vp} className="tv" data-stage={stage} role="group" aria-label="트리" tabIndex={0} onKeyDown={key}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       <div ref={zoomEl} className="tv__zoom">
-        <div ref={boxEl} className="tv__box" style={{ height: stage === 1 ? `min(100cqh, ${100 / ASPECT[shape]}cqw)` : `${stageScale(stage) * 100}%`, aspectRatio: ASPECT[shape] }}>
+        <div ref={boxEl} className="tv__box" style={{ '--ar': ASPECT[shape], ...(stage === 1 ? {} : { height: `${stageScale(stage) * 100}%` }), aspectRatio: ASPECT[shape] } as CSSProperties}>
           <div className="tv__fill" style={{ background: fill, maskImage: `url(/trees/${shape}-mask.webp)`, WebkitMaskImage: `url(/trees/${shape}-mask.webp)` }} />
           <img className="tv__ink" src={`/trees/${shape}-ink.webp`} alt="" draggable={false} />
           {decorations.map((d) => {

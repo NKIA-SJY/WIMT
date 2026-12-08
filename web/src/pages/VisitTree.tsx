@@ -2,10 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import TreeView from '../components/TreeView'
 import { ApiError, getTreeByKey, type TreeView as TreeData } from '../lib/api'
-import { messageFor } from '../lib/errors'
 import { isValidShareKey } from '../lib/keys'
 import { loginRedirect, rememberNext } from '../lib/redirect'
 import { supabase } from '../lib/supabase'
+import TreeError from './TreeError'
 import './pages.css'
 import './mytree.css'
 
@@ -27,26 +27,8 @@ export default function VisitTree() {
   useEffect(load, [load])
   useEffect(() => { supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session)) }, [])
 
-  if (!valid || code === 'not_found' || code === 'bad_input') {
-    return (
-      <main className="mytree mytree--msg">
-        <p className="auth__brand" translate="no">What's In My Tree</p>
-        <h1 className="auth__title visit__title">트리를 찾을 수 없어요</h1>
-        <p className="msg">링크가 맞는지 확인해 주세요. 친구가 보낸 링크를 그대로 열어야 해요.</p>
-        <Link className="btn visit__cta" to="/">처음으로 가기</Link>
-      </main>
-    )
-  }
-  if (code) {
-    return (
-      <main className="mytree mytree--msg">
-        <p className="auth__brand" translate="no">What's In My Tree</p>
-        <h1 className="auth__title visit__title">트리를 불러오지 못했어요</h1>
-        <p className="msg" role="alert">{messageFor(code)}</p>
-        <button className="btn" onClick={load}>다시 시도</button>
-      </main>
-    )
-  }
+  if (!valid) return <TreeError code="not_found" onRetry={load} />
+  if (code) return <TreeError code={code} onRetry={load} />
   if (!tree) return <main className="mytree mytree--msg"><p className="msg" role="status">트리를 불러오고 있어요…</p></main>
   if (tree.is_mine) return <Navigate to="/me" replace />
 
