@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { authMessage, landingPath, validateName, verifyPath } from '../lib/auth'
-import { safeNext } from '../lib/redirect'
+import { rememberNext, safeNext } from '../lib/redirect'
 import { supabase } from '../lib/supabase'
 import './pages.css'
 
@@ -14,6 +14,7 @@ export default function Auth() {
   const [agree, setAgree] = useState({ age: false, privacy: false })
 
   useEffect(() => {
+    if (next) rememberNext(next)
     supabase.auth.getSession().then(async ({ data }) => {
       if (data.session) nav(await landingPath(next), { replace: true })
     })
@@ -25,8 +26,8 @@ export default function Auth() {
     const email = String(f.get('email')).trim()
     const password = String(f.get('password'))
     setError('')
-    if (password.length < 8) return setError('비밀번호는 8자 이상으로 입력해 주세요.')
     if (mode === 'signup') {
+      if (password.length < 8) return setError('비밀번호는 8자 이상으로 입력해 주세요.')
       const v = validateName(String(f.get('name')))
       if (v.error) return setError(v.error)
       if (!agree.age || !agree.privacy) return setError('두 항목에 모두 동의해 주세요.')
@@ -69,7 +70,7 @@ export default function Auth() {
           <input name="email" type="email" autoComplete="email" inputMode="email" spellCheck={false} required />
         </label>
         <label className="field">비밀번호
-          <input name="password" type="password" autoComplete={signup ? 'new-password' : 'current-password'} minLength={8} required />
+          <input name="password" type="password" autoComplete={signup ? 'new-password' : 'current-password'} minLength={signup ? 8 : undefined} required />
           {signup && <span className="hint">8자 이상</span>}
         </label>
         {signup && (

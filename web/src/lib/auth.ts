@@ -24,7 +24,8 @@ export function authMessage(e: AuthErr): string {
   if (e.code === 'invalid_credentials') return '이메일 또는 비밀번호가 맞지 않아요.'
   if (e.code === 'user_already_exists' || e.code === 'email_exists') return '이미 가입된 이메일이에요. 로그인해 주세요.'
   if (e.code === 'weak_password') return '비밀번호는 8자 이상으로 입력해 주세요.'
-  if (e.code === 'otp_expired' || /expired|invalid/i.test(m)) return '코드가 맞지 않거나 만료됐어요. 다시 확인해 주세요.'
+  if (e.code === 'email_address_invalid' || e.code === 'validation_failed' || /email address.*invalid/i.test(m)) return '이메일 주소를 확인해 주세요.'
+  if (e.code === 'otp_expired' || /token has expired or is invalid/i.test(m)) return '코드가 맞지 않거나 만료됐어요. 다시 확인해 주세요.'
   if (e.code === 'same_password') return '이전과 다른 비밀번호를 입력해 주세요.'
   return messageFor('unknown')
 }

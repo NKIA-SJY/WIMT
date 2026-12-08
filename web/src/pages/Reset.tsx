@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { authMessage, landingPath } from '../lib/auth'
+import { RESEND_SECONDS, authMessage, landingPath } from '../lib/auth'
 import { safeNext } from '../lib/redirect'
 import { supabase } from '../lib/supabase'
 import './pages.css'
@@ -12,6 +12,14 @@ export default function Reset() {
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [wait, setWait] = useState(0)
+  const verified = useRef(false) // recovery code is single-use: don't re-verify on a password retry
+
+  useEffect(() => {
+    if (wait <= 0) return
+    const t = setTimeout(() => setWait((w) => w - 1), 1000)
+    return () => clearTimeout(t)
+  }, [wait])
 
   async function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -20,7 +28,15 @@ export default function Reset() {
     const { error: err } = await supabase.auth.resetPasswordForEmail(addr)
     setBusy(false)
     if (err) return setError(authMessage(err))
-    setEmail(addr); setSent(true)
+    setEmail(addr); setSent(true); setWait(RESEND_SECONDS)
+  }
+
+  async function resend() {
+    setError('')
+    const { error: err } = await supabase.auth.resetPasswordForEmail(email)
+    if (err) return setError(authMessage(err))
+    verified.current = false
+    setWait(RESEND_SECONDS)
   }
 
   async function confirm(e: FormEvent<HTMLFormElement>) {
@@ -29,8 +45,11 @@ export default function Reset() {
     const password = String(f.get('password'))
     if (password.length < 8) return setError('비밀번호는 8자 이상으로 입력해 주세요.')
     setBusy(true); setError('')
-    const { error: e1 } = await supabase.auth.verifyOtp({ email, token: String(f.get('code')).replace(/\D/g, ''), type: 'recovery' })
-    if (e1) { setBusy(false); return setError(authMessage(e1)) }
+    if (!verified.current) {
+      const { error: e1 } = await supabase.auth.verifyOtp({ email, token: String(f.get('code')).replace(/\D/g, ''), type: 'recovery' })
+      if (e1) { setBusy(false); return setError(authMessage(e1)) }
+      verified.current = true
+    }
     const { error: e2 } = await supabase.auth.updateUser({ password })
     if (e2) { setBusy(false); return setError(authMessage(e2)) }
     nav(await landingPath(next), { replace: true })
@@ -63,7 +82,7 @@ export default function Reset() {
           </label>
           <p className="msg" role="alert">{error}</p>
           <button className="btn" disabled={busy}>{busy ? '잠시만요…' : '비밀번호 바꾸고 계속하기'}</button>
-          <button type="button" className="link" disabled={busy} onClick={() => { setSent(false); setError('') }}>코드 다시 받기</button>
+          <button type="button" className="link" disabled={busy || wait > 0} onClick={resend}>{wait > 0 ? `코드 다시 받기 (${wait}초)` : '코드 다시 받기'}</button>
         </form>
       )}
     </main>
