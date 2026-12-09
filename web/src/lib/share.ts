@@ -39,7 +39,7 @@ function loadImg(src: string, cross: boolean): Promise<HTMLImageElement | null> 
 /** 1080x1920 PNG of the whole tree. Never draws the share link or key. */
 export async function renderStory(tree: Tree): Promise<Blob> {
   const name = tree.owner_name
-  const suffix = `님의 트리 · 장식 ${tree.count}개`
+  const suffix = '님의 트리'
   const sub = '12월 25일에 열려요'
   const fonts = ['72px "Black Han Sans"', '48px Pretendard', '90px Bayon']
   const texts = [name + suffix, sub, "What's In My Tree"]

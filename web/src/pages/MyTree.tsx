@@ -39,6 +39,7 @@ export default function MyTree() {
   const [menu, setMenu] = useState(false)
   const [notice, setNotice] = useState<Notice>(null)
   const [target, setTarget] = useState<string | null>(null)
+  const [seen, setSeen] = useState<string[]>([]) // ornament ids already checked in the mailbox (per tree, this device)
   const [other, setOther] = useState('')
   const [otherErr, setOtherErr] = useState('')
   const [copied, setCopied] = useState('')
@@ -52,6 +53,7 @@ export default function MyTree() {
     getMyTree().then((t) => {
       if (!t) return nav('/setup', { replace: true })
       setFetchedAt(Date.now()); setTree(t)
+      try { setSeen(JSON.parse(localStorage.getItem(`wimt:seen:${t.share_key}`) ?? '[]')) } catch { setSeen([]) }
     }, () => setFailed(true))
   }, [nav])
   useEffect(load, [load])
@@ -82,6 +84,14 @@ export default function MyTree() {
   }
   if (!tree) return <main className="mytree mytree--msg"><p className="msg" role="status">트리를 불러오고 있어요…</p></main>
 
+  const seenKey = `wimt:seen:${tree.share_key}`
+  const unseen = tree.decorations.filter((d) => !seen.includes(d.id)).length
+  const openMailbox = () => {
+    const ids = tree.decorations.map((d) => d.id)
+    setSeen(ids)
+    try { localStorage.setItem(seenKey, JSON.stringify(ids)) } catch { /* storage disabled: badge returns on reload */ }
+    setTarget('list')
+  }
   const left = remainingMs(tree.server_now, fetchedAt, tree.letters_open_at, now)
   const isOpen = left === 0
   const removed = (id: string) => setTree((t) => t && { ...t, count: t.count - 1, decorations: t.decorations.filter((d) => d.id !== id) })
@@ -132,10 +142,10 @@ export default function MyTree() {
       <div className="mytree__tree">
         <TreeView shape={tree.shape} color={tree.color} decorations={tree.decorations} onOrnamentTap={setTarget} />
       </div>
-      <button className="mailbox" onClick={() => setTarget('list')}>
+      <button className="mailbox" onClick={openMailbox}>
         <span className="mailbox__art">
           <img src="/mailbox.webp" alt="" width={64} height={64} draggable={false} />
-          <span className="mailbox__count" aria-hidden="true">{tree.count}</span>
+          {unseen > 0 && <span className="mailbox__count" aria-hidden="true">{unseen}</span>}
         </span>
         <span className="mailbox__text">
           <b>받은 장식 {tree.count}개</b>

@@ -53,7 +53,7 @@ const mono = (size: number, t: string) => [...t].length * size * 0.5
 it('fitName keeps the line within the width, ellipsizing code points', () => {
   const ok = fitName('민수', ' 님의 트리', 900, mono, 72, 44)
   expect(ok).toEqual({ text: '민수 님의 트리', size: 72 })
-  const long = fitName('🎄'.repeat(40), '님의 트리 · 장식 100개', 900, mono, 72, 44)
+  const long = fitName('🎄'.repeat(40), '님의 트리', 900, mono, 72, 44)
   expect(long.size).toBe(44)
   expect(mono(long.size, long.text)).toBeLessThanOrEqual(900)
   expect(long.text).toContain('…')

@@ -164,7 +164,8 @@ it('delete success removes the ornament and updates the count', async () => {
   await act(async () => { host.querySelector<HTMLFormElement>('dialog[open] form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
   await flush()
   expect(host.querySelector('[data-id="d1"]')).toBeNull()
-  expect(host.querySelector('.mailbox__count')!.textContent).toBe('0')
+  expect(host.querySelector('.mailbox__count')).toBeNull()
+  expect(host.querySelector('.mailbox')!.textContent).toContain('받은 장식 0개')
 })
 
 it('report: empty reason blocked, then reportDecoration(id, reason)', async () => {
@@ -220,6 +221,16 @@ it('report failure: Korean error, button enabled, ornament stays', async () => {
   expect(d.querySelector('[role="alert"]')!.textContent).toContain('너무 많이')
   expect(d.querySelector<HTMLButtonElement>('form button[type="submit"]')!.disabled).toBe(false)
   expect(host.querySelector('[data-id="d1"]')).not.toBeNull()
+})
+
+it('mailbox badge counts unseen ornaments and clears once the mailbox is opened', async () => {
+  localStorage.clear()
+  await mount()
+  expect(host.querySelector('.mailbox__count')!.textContent).toBe('1')
+  click(host.querySelector('button.mailbox')!); await flush()
+  expect(host.querySelector('.mailbox__count')).toBeNull()
+  expect(JSON.parse(localStorage.getItem('wimt:seen:' + OPEN.share_key)!)).toEqual(['d1'])
+  localStorage.clear()
 })
 
 it('before open, the mailbox lists who hung ornaments without fetching letters', async () => {
