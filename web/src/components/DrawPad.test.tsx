@@ -132,3 +132,14 @@ it('tools are named, at least 44px by css class, and the non-drawing path is ann
   expect(host.querySelector('.sr')!.textContent).toContain('틀 모양과 바탕색만 골라서도')
   for (const n of ['빨강 펜', '얼음색 펜', '금색 펜', '검정 펜', '흰색 펜', '가는 펜', '보통 펜', '굵은 펜']) expect(btn(n)).toBeTruthy()
 })
+
+it('while encoding, the canvas ignores strokes and the tools are disabled', async () => {
+  encodeUnderLimit.mockReturnValue(new Promise<Blob>(() => {}))
+  await mount()
+  await act(async () => { btn('다음').click() })
+  expect(btn('지우개').disabled).toBe(true)
+  expect(btn('빨강 펜').disabled).toBe(true)
+  expect(btn('바탕 얼음색').disabled).toBe(true)
+  await stroke()
+  expect(shown().strokes).toHaveLength(0)
+})

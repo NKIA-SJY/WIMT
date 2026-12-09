@@ -51,7 +51,7 @@ export default function DrawPad({ art, onArt, ready, onReady, onNext, onBack }: 
   const drawable = mode === 'paint' || tracing
 
   function down(e: PointerEvent<HTMLCanvasElement>) {
-    if (!drawable || active.current !== null) return
+    if (!drawable || busy || active.current !== null) return
     active.current = e.pointerId
     e.currentTarget.setPointerCapture(e.pointerId)
     pts.current = [at(e)]
@@ -92,8 +92,8 @@ export default function DrawPad({ art, onArt, ready, onReady, onNext, onBack }: 
   return (
     <div className="decorate__body draw">
       <div className="draw__modes" role="group" aria-label="그리기 단계">
-        <button type="button" className="btn btn--ghost" aria-pressed={mode === 'paint'} onClick={() => { setMode('paint'); setTracing(false); setError('') }}>그림 그리기</button>
-        <button type="button" className="btn btn--ghost" aria-pressed={mode === 'shape'} onClick={() => { setMode('shape'); setError('') }}>틀 모양</button>
+        <button type="button" disabled={busy} className="btn btn--ghost" aria-pressed={mode === 'paint'} onClick={() => { setMode('paint'); setTracing(false); setError('') }}>그림 그리기</button>
+        <button type="button" disabled={busy} className="btn btn--ghost" aria-pressed={mode === 'shape'} onClick={() => { setMode('shape'); setError('') }}>틀 모양</button>
       </div>
       <canvas ref={cv} className="draw__stage" width={SPACE * dpr.current} height={SPACE * dpr.current} role="img"
         aria-label={mode === 'paint' ? `${custom ? '직접 그린' : FRAME_LABELS[art.shape as keyof typeof FRAME_LABELS]} 틀 안에 그림을 그려요` : '틀 모양 그리기'}
@@ -105,41 +105,41 @@ export default function DrawPad({ art, onArt, ready, onReady, onNext, onBack }: 
           <div className="shapes draw__shapes" role="radiogroup" aria-label="틀 모양">
             {FRAME_KEYS.map((k) => (
               <label key={k} className="shape">
-                <input type="radio" name="drawframe" value={k} checked={!tracing && art.shape === k} onChange={() => { setTracing(false); setError(''); onArt({ ...art, shape: k }) }} />
+                <input type="radio" name="drawframe" disabled={busy} value={k} checked={!tracing && art.shape === k} onChange={() => { setTracing(false); setError(''); onArt({ ...art, shape: k }) }} />
                 <FrameThumb k={k} />
                 {FRAME_LABELS[k]}
               </label>
             ))}
             <label className="shape">
-              <input type="radio" name="drawframe" value="custom" checked={tracing || custom} onChange={() => { setTracing(true); setError('') }} />
+              <input type="radio" name="drawframe" disabled={busy} value="custom" checked={tracing || custom} onChange={() => { setTracing(true); setError('') }} />
               <span className="draw__pen" aria-hidden="true">✎</span>
               내가 그리기
             </label>
           </div>
           <p className="draw__hint">{tracing ? '손가락으로 닫힌 모양을 한 번에 그려 주세요' : custom ? '내가 그린 틀이에요' : '틀을 고르거나 직접 그려 보세요'}</p>
-          {custom && !tracing && <button type="button" className="btn btn--ghost" onClick={() => { setTracing(true); setError('') }}>다시 그리기</button>}
+          {custom && !tracing && <button type="button" disabled={busy} className="btn btn--ghost" onClick={() => { setTracing(true); setError('') }}>다시 그리기</button>}
         </>
       ) : (
         <>
           <div className="draw__row" role="group" aria-label="펜 색">
             {PEN_COLORS.map((c) => (
-              <button key={c.hex} type="button" className="draw__tool draw__swatch" aria-label={`${c.label} 펜`} aria-pressed={!erase && color === c.hex}
+              <button key={c.hex} type="button" disabled={busy} className="draw__tool draw__swatch" aria-label={`${c.label} 펜`} aria-pressed={!erase && color === c.hex}
                 onClick={() => { setColor(c.hex); setErase(false) }}><span style={{ background: c.hex }} /></button>
             ))}
-            <button type="button" className="draw__tool" aria-pressed={erase} onClick={() => setErase((v) => !v)}>지우개</button>
+            <button type="button" disabled={busy} className="draw__tool" aria-pressed={erase} onClick={() => setErase((v) => !v)}>지우개</button>
           </div>
           <div className="draw__row" role="group" aria-label="굵기">
             {WIDTHS.map((x) => (
-              <button key={x.w} type="button" className="draw__tool" aria-label={x.label} aria-pressed={w === x.w} onClick={() => setW(x.w)}>
+              <button key={x.w} type="button" disabled={busy} className="draw__tool" aria-label={x.label} aria-pressed={w === x.w} onClick={() => setW(x.w)}>
                 <i style={{ width: x.w + 4, height: x.w + 4 }} />
               </button>
             ))}
-            <button type="button" className="draw__tool" disabled={art.strokes.length <= art.baked} onClick={() => onArt(undoStroke(art))}>되돌리기</button>
+            <button type="button" className="draw__tool" disabled={busy || art.strokes.length <= art.baked} onClick={() => onArt(undoStroke(art))}>되돌리기</button>
           </div>
           <div className="draw__row" role="group" aria-label="바탕색">
             <span className="draw__label">바탕</span>
             {FILLS.map((c) => (
-              <button key={c.hex} type="button" className="draw__tool draw__swatch" aria-label={`바탕 ${c.label}`} aria-pressed={art.bg === c.hex}
+              <button key={c.hex} type="button" disabled={busy} className="draw__tool draw__swatch" aria-label={`바탕 ${c.label}`} aria-pressed={art.bg === c.hex}
                 onClick={() => onArt({ ...art, bg: c.hex })}><span style={{ background: c.hex }} /></button>
             ))}
           </div>

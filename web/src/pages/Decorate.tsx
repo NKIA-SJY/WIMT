@@ -74,6 +74,8 @@ function DecorateFor() {
   const stale0 = () => { setBlob(null); setDraft((d) => (d.uploadKey ? { ...d, uploadKey: '' } : d)) }
   const uploaded = kind !== 'preset' // frame photos and drawings are made here, then uploaded at send time
   const own: Step = kind === 'drawn' ? 'draw' : 'frame'
+  // A newly composed image is a different image: the stored upload key no longer belongs to it. (Retrying the same blob never composes again.)
+  const newBlob = (b: Blob) => { stale0(); setBlob(b) }
   const chosen = uploaded ? !!blob : !!preset
 
   const load = useCallback(() => {
@@ -203,7 +205,7 @@ function DecorateFor() {
         <FramePhoto frame={frame} onFrame={(k) => { stale0(); setDraft((d) => ({ ...d, frame: k })) }}
           photo={photo} onPhoto={(b) => { photoRef.current?.close(); photoRef.current = b; stale0(); setPhoto(b) }}
           fit={fit} onFit={(f) => { stale0(); setFit(f) }}
-          ready={!!blob} onReady={setBlob} onNext={() => go('letter')} onBack={back} />
+          ready={!!blob} onReady={newBlob} onNext={() => go('letter')} onBack={back} />
       </main>
     )
   }
@@ -213,7 +215,7 @@ function DecorateFor() {
       <main className="mytree mytree--msg">
         {brand}
         <h1 className="auth__title visit__title">직접 그려요</h1>
-        <DrawPad art={art} onArt={(a) => { stale0(); setArt(a) }} ready={!!blob} onReady={setBlob} onNext={() => go('letter')} onBack={back} />
+        <DrawPad art={art} onArt={(a) => { stale0(); setArt(a) }} ready={!!blob} onReady={newBlob} onNext={() => go('letter')} onBack={back} />
       </main>
     )
   }

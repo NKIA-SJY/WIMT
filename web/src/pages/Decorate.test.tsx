@@ -350,13 +350,18 @@ it('drawn: a failed send retries with the same key; a lost response is recognise
   expect(uploadImage).toHaveBeenCalledTimes(2)
 })
 
-it('drawn: after a reload the drawing is gone; back on the drawing step with the letter kept', async () => {
-  sessionStorage.setItem(`decorate-draft:${KEY}`, JSON.stringify({ kind: 'drawn', uploadKey: '', name: '수진', body: '긴 편지' }))
+it('drawn: after a reload the drawing is gone; back on the drawing step, letter kept, and a stale stored key is never sent', async () => {
+  const OLD = 'u_' + 'z'.repeat(22)
+  sessionStorage.setItem(`decorate-draft:${KEY}`, JSON.stringify({ kind: 'drawn', uploadKey: OLD, name: '수진', body: '긴 편지' }))
   await mount({ step: 'letter' })
   expect(host.querySelector('h1')!.textContent).toBe('직접 그려요')
   expect(host.querySelector('textarea')).toBeNull()
   await click(host.querySelector('#dp-ready')!)
   expect(ta().value).toBe('긴 편지')
+  await click(btn('다음')); await click(host.querySelector('#tap')!)
+  await click(btn('여기에 달기'))
+  expect(uploadImage).toHaveBeenCalledTimes(1)
+  expect(sendDecoration.mock.calls[0][0]).toMatchObject({ kind: 'drawn', imageKey: UKEY })
 })
 
 it('switching between photo and drawing never reuses the other one\'s image', async () => {

@@ -8,6 +8,7 @@ export type Art = { shape: FrameKey | 'custom'; outline: Pt[]; strokes: Stroke[]
 
 export const SPACE = 256
 export const MAX_UNDO = 30
+const MIN_AREA = 400
 export const PAPER = '#FDFAF5'
 // red/ice are DESIGN.md tokens, gold is the tree gold from treeMath COLORS; the tree green is left out to keep five.
 export const PEN_COLORS = [
@@ -18,11 +19,15 @@ export const FILLS = [{ hex: PAPER, label: '종이색' }, ...PEN_COLORS]
 export const WIDTHS = [{ w: 4, label: '가는 펜' }, { w: 9, label: '보통 펜' }, { w: 18, label: '굵은 펜' }] as const
 export const START_ART: Art = { shape: 'circle', outline: [], strokes: [], baked: 0, bg: PAPER }
 
-/** Fewer than 8 points or a box under 40x40 is too small to be a frame (null); otherwise the outline closed on its first point. */
+/** Fewer than 8 points, a box under 40x40 or an enclosed area under 400 is too small to be a frame (null); otherwise the outline closed on its first point. */
 export function closePath(points: Pt[]): Pt[] | null {
   if (points.length < 8) return null
   const xs = points.map((p) => p.x), ys = points.map((p) => p.y)
   if (Math.max(...xs) - Math.min(...xs) < 40 || Math.max(...ys) - Math.min(...ys) < 40) return null
+  // A back-and-forth line has a big box but encloses nothing: its clip would be empty.
+  let twice = 0
+  for (let i = 0; i < points.length; i++) { const a = points[i], b = points[(i + 1) % points.length]; twice += a.x * b.y - b.x * a.y }
+  if (Math.abs(twice) / 2 < MIN_AREA) return null
   return [...points, points[0]]
 }
 

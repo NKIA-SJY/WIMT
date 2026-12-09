@@ -20,6 +20,10 @@ it('closePath: a big circle of 32 points ends where it started', () => {
   expect(out[out.length - 1]).toEqual(out[0])
   expect(out).toHaveLength(33)
 })
+it('closePath: a back-and-forth line has a big box but no area, so it is null', () => {
+  const zig = Array.from({ length: 20 }, (_, i) => ({ x: 20 + (i % 2) * 150, y: 100 + (i % 2 ? 0.5 : 0) + i }))
+  expect(closePath(zig)).toBeNull()
+})
 it('simplify drops points on a straight line and keeps the corners', () => {
   const line = [{ x: 0, y: 0 }, { x: 5, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }]
   expect(simplify(line)).toEqual([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }])
