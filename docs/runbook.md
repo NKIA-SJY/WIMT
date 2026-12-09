@@ -33,17 +33,17 @@
 ## 5. 배포 (2026-12-09 첫 배포)
 
 주소
-- 앱: `https://wimt.nkia13542.workers.dev` (Cloudflare Workers 정적 자산, 설정 `web/wrangler.jsonc`, Worker 이름 `wimt`)
-- 이미지 Worker: `https://tree-worker.nkia13542.workers.dev` (`worker/wrangler.toml`, R2 버킷 `tree-ornaments`)
+- 앱: `https://wimt.wimtree.workers.dev` (Cloudflare Workers 정적 자산, 설정 `web/wrangler.jsonc`, Worker 이름 `wimt`)
+- 이미지 Worker: `https://tree-worker.wimtree.workers.dev` (`worker/wrangler.toml`, R2 버킷 `tree-ornaments`)
 - Supabase 프로젝트: "What's in your tree" (도쿄, ref `jdnweuctfbvovslzqgxg`)
 
 다시 배포하는 순서 (저장소 루트에서, `npx supabase login`·`npx wrangler login` 된 PC)
 1. DB: `npm run test:db` 통과 확인 → `npx supabase db push --remote --dry-run` 으로 적용될 마이그레이션 확인 → `npx supabase db push --remote`
-2. 이미지 Worker (`worker/`): `npx wrangler deploy --var SUPABASE_URL:https://jdnweuctfbvovslzqgxg.supabase.co --var SUPABASE_ANON_KEY:<anon key> --var ALLOWED_ORIGIN:https://wimt.nkia13542.workers.dev`
+2. 이미지 Worker (`worker/`): `npx wrangler deploy --var SUPABASE_URL:https://jdnweuctfbvovslzqgxg.supabase.co --var SUPABASE_ANON_KEY:<anon key> --var ALLOWED_ORIGIN:https://wimt.wimtree.workers.dev`
    - `--var` 없이 배포하면 `wrangler.toml`의 로컬용 값으로 덮어써져 업로드가 깨진다.
    - anon key는 `npx supabase projects api-keys --project-ref jdnweuctfbvovslzqgxg` (공개용 anon 키만 사용, service_role 키는 어디에도 넣지 않는다)
-3. 웹 (`web/`): 환경변수 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_WORKER_URL=https://tree-worker.nkia13542.workers.dev`, `VITE_CONTACT_EMAIL` 을 준 채 `npx vite build` → `npx wrangler deploy`
-4. 확인: `/t/AAAAAAAAAAAAAAAAAAAAAA` 가 "트리를 찾을 수 없어요", `curl -I -H "Origin: https://wimt.nkia13542.workers.dev" https://tree-worker.nkia13542.workers.dev/img/preset-01` 응답에 `Access-Control-Allow-Origin`
+3. 웹 (`web/`): 환경변수 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_WORKER_URL=https://tree-worker.wimtree.workers.dev`, `VITE_CONTACT_EMAIL` 을 준 채 `npx vite build` → `npx wrangler deploy`
+4. 확인: `/t/AAAAAAAAAAAAAAAAAAAAAA` 가 "트리를 찾을 수 없어요", `curl -I -H "Origin: https://wimt.wimtree.workers.dev" https://tree-worker.wimtree.workers.dev/img/preset-01` 응답에 `Access-Control-Allow-Origin`
 
 배포 후 사용자가 직접 할 일
 - [ ] Supabase SQL Editor: `update public.app_config set admin_email = '<관리자 이메일>';` (저장소에 커밋 금지)
