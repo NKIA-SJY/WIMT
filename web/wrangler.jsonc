@@ -1,0 +1,6 @@
+{
+  // Static site for the SPA. Deployed with `npx wrangler deploy` from web/ after `npm run build`.
+  "name": "wimt",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" }
+}

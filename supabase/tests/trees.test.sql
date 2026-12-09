@@ -1,5 +1,5 @@
 begin;
-select plan(19);
+select plan(21);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000a1', 'owner@secret.example', '{"display_name":"주인"}'),
@@ -39,6 +39,10 @@ select is((public.get_my_tree() ->> 'count')::int, 3, 'hidden_excluded: count');
 select is((select jsonb_agg(d ->> 'image_key') from jsonb_array_elements(public.get_my_tree() -> 'decorations') d),
   '["img1","img2","img3"]'::jsonb, 'hidden_excluded: list in created_at order');
 select is((public.get_my_tree() ->> 'shape_locked')::bool, true, 'shape_locked flag');
+-- owner sees who hung each ornament (name only, never the letter body)
+select is((select jsonb_agg(d -> 'sender_name') from jsonb_array_elements(public.get_my_tree() -> 'decorations') d),
+  '["손님", null, null]'::jsonb, 'sender_name per decoration');
+select ok(public.get_my_tree()::text not like '%SECRET_BODY_TEXT%', 'get_my_tree never returns letter body');
 reset role;
 
 -- visitor view
