@@ -23,6 +23,12 @@ vi.mock('../lib/api', () => ({
   ApiError: class extends Error { code: string; constructor(c: string) { super(c); this.code = c } },
 }))
 // The photo fitting needs canvas and createImageBitmap, which jsdom lacks: a stub hands over a finished Blob.
+vi.mock('../components/DrawPad', () => ({
+  default: (p: { onReady: (b: Blob) => void; onNext: () => void; onBack: () => void; onArt: (a: unknown) => void; art: unknown }) => (
+    <div id="dp"><button id="dp-ready" onClick={() => { p.onReady(new Blob(['d'], { type: 'image/webp' })); p.onNext() }}>그림 완성</button>
+      <button id="dp-art" onClick={() => p.onArt({ ...(p.art as object), bg: '#AFD8FB' })}>art</button>
+      <button onClick={p.onBack}>이전</button></div>),
+}))
 vi.mock('../components/FramePhoto', () => ({
   default: (p: { onReady: (b: Blob) => void; onNext: () => void; onBack: () => void; onFit: (f: unknown) => void; onFrame: (k: string) => void }) => (
     <div id="fp"><button id="fp-ready" onClick={() => { p.onReady(new Blob(['x'], { type: 'image/webp' })); p.onNext() }}>사진 완성</button>
@@ -88,8 +94,9 @@ it('preset grid has named radios; 다음 needs a choice', async () => {
   await mount()
   expect(host.querySelectorAll('input[type=radio]').length).toBe(8)
   expect(host.textContent).toContain('지팡이 사탕')
-  expect(host.textContent).toContain("틀 고르기")
-  expect(host.textContent).not.toContain("틀 그리기")
+  expect(host.textContent).toContain('직접 그리기')
+  expect(host.textContent).toContain('사진 넣기')
+  expect(host.textContent).toContain('완성 장식')
   expect(btn('다음').disabled).toBe(true)
 })
 
@@ -206,7 +213,7 @@ it('over-limit announces a status message; under the limit it is empty', async (
 const UKEY = 'u_' + 'a'.repeat(22)
 async function toFramePlace() {
   await mount()
-  await click(btn('틀 고르기'))
+  await click(host.querySelector('#kind-frame')!)
   await click(host.querySelector('#fp-ready')!)
   await type(nameInput(), '수진'); await type(ta(), '안녕')
   await click(btn('다음'))
@@ -298,4 +305,70 @@ it('bad_input on the reused key with an unchanged count: error shown, key droppe
   await click(btn('여기에 달기'))
   expect(uploadImage).toHaveBeenCalledTimes(2)
   expect(host.textContent).toContain('장식을 달았어요!')
+})
+
+async function toDrawnPlace() {
+  await mount()
+  await click(host.querySelector('#kind-draw')!)
+  await click(host.querySelector('#dp-ready')!)
+  await type(nameInput(), '수진'); await type(ta(), '안녕')
+  await click(btn('다음'))
+  await click(host.querySelector('#tap')!)
+}
+
+it('drawn: 직접 그리기 uploads once at send time, then sends kind drawn with the upload key', async () => {
+  await toDrawnPlace()
+  expect(host.querySelector('h1')!.textContent).toBe('어디에 달까요?')
+  expect(uploadImage).not.toHaveBeenCalled()
+  await click(btn('여기에 달기'))
+  expect(uploadImage).toHaveBeenCalledTimes(1)
+  expect(sendDecoration).toHaveBeenCalledWith({ key: KEY, kind: 'drawn', imageKey: UKEY, x: 0.4, y: 0.6, displayName: '수진', body: '안녕' })
+  expect(host.textContent).toContain('장식을 달았어요!')
+})
+
+it('drawn: a failed send retries with the same key; a lost response is recognised; a changed drawing drops the key', async () => {
+  sendDecoration.mockRejectedValueOnce(new ApiError('unknown')).mockRejectedValueOnce(new ApiError('bad_input'))
+  await toDrawnPlace()
+  await click(btn('여기에 달기'))
+  getTreeByKey.mockResolvedValue({ ...base, my_sent_count: 1 })
+  await click(btn('여기에 달기'))
+  expect(uploadImage).toHaveBeenCalledTimes(1)
+  expect(host.textContent).toContain('장식을 달았어요!')
+  act(() => root.unmount()); host.remove()
+
+  getTreeByKey.mockResolvedValue(base); uploadImage.mockClear(); sendDecoration.mockReset().mockRejectedValueOnce(new ApiError('daily_limit')).mockResolvedValue('id')
+  await toDrawnPlace()
+  await click(btn('여기에 달기'))
+  const stored = () => JSON.parse(sessionStorage.getItem(`decorate-draft:${KEY}`)!).uploadKey
+  expect(stored()).toBe(UKEY)
+  await click(btn('이전')); await click(btn('이전'))
+  await click(host.querySelector('#dp-art')!)
+  expect(stored()).toBe('')
+  await click(host.querySelector('#dp-ready')!)
+  await click(btn('다음')); await click(host.querySelector('#tap')!)
+  await click(btn('여기에 달기'))
+  expect(uploadImage).toHaveBeenCalledTimes(2)
+})
+
+it('drawn: after a reload the drawing is gone; back on the drawing step with the letter kept', async () => {
+  sessionStorage.setItem(`decorate-draft:${KEY}`, JSON.stringify({ kind: 'drawn', uploadKey: '', name: '수진', body: '긴 편지' }))
+  await mount({ step: 'letter' })
+  expect(host.querySelector('h1')!.textContent).toBe('직접 그려요')
+  expect(host.querySelector('textarea')).toBeNull()
+  await click(host.querySelector('#dp-ready')!)
+  expect(ta().value).toBe('긴 편지')
+})
+
+it('switching between photo and drawing never reuses the other one\'s image', async () => {
+  await mount()
+  await click(host.querySelector('#kind-frame')!)
+  await click(host.querySelector('#fp-ready')!) // a photo blob exists now
+  await click(btn('이전')); await click(btn('이전'))
+  await click(host.querySelector('#kind-draw')!)
+  expect(host.querySelector('#dp')).not.toBeNull()
+  await click(btn('이전')) // back to pick
+  expect(host.querySelector('h1')!.textContent).toBe('어떤 장식을 달까요?')
+  await click(host.querySelector('#kind-draw')!)
+  await click(host.querySelector('#dp-ready')!)
+  expect(host.querySelector('textarea')).not.toBeNull()
 })

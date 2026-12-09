@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
+import DrawPad from '../components/DrawPad'
 import FramePhoto from '../components/FramePhoto'
-import Ornament from '../components/Ornament'
+import KindPick from '../components/KindPick'
 import TreeView from '../components/TreeView'
 import { ApiError, getMyTree, getTreeByKey, sendDecoration, uploadImage, type TreeView as TreeData } from '../lib/api'
 import { validateName } from '../lib/auth'
+import { START_ART, type Art } from '../lib/draw'
 import { messageFor } from '../lib/errors'
 import { FRAME_KEYS, type FrameKey } from '../lib/frames'
 import { START_FIT, type Fit } from '../lib/photoFit'
@@ -15,15 +17,11 @@ import './pages.css'
 import './mytree.css'
 import './decorate.css'
 
-const PRESETS = [
-  ['preset-01', '별'], ['preset-02', '방울'], ['preset-03', '지팡이 사탕'], ['preset-04', '양말'],
-  ['preset-05', '리스'], ['preset-06', '눈사람'], ['preset-07', '선물'], ['preset-08', '종'],
-] as const
 const MAX_BODY = 1000
 const NOTICE = "편지는 12월 25일부터 트리 주인만 볼 수 있으며, 운영자는 열람하지 않습니다. 보낸 편지는 '내가 보낸 편지'에서 본인도 볼 수 있습니다."
-type Step = 'pick' | 'frame' | 'letter' | 'place'
-// uploadKey: the Worker key of this frame's image once uploaded, kept so a failed send never uploads (and spends the daily quota) twice.
-type Draft = { kind: 'preset' | 'frame'; preset: string; frame: FrameKey; uploadKey: string; name: string; body: string }
+type Step = 'pick' | 'frame' | 'draw' | 'letter' | 'place'
+// uploadKey: the Worker key of this frame's or drawing's image once uploaded, kept so a failed send never uploads (and spends the daily quota) twice.
+type Draft = { kind: 'preset' | 'frame' | 'drawn'; preset: string; frame: FrameKey; uploadKey: string; name: string; body: string }
 const draftKey = (k: string) => `decorate-draft:${k}`
 const UPLOAD_KEY = /^u_[A-Za-z0-9_-]{22}$/
 
@@ -31,7 +29,7 @@ function loadDraft(k: string): Draft {
   try {
     const d = JSON.parse(sessionStorage.getItem(draftKey(k)) ?? '{}') as Partial<Draft>
     return {
-      kind: d.kind === 'frame' ? 'frame' : 'preset', preset: typeof d.preset === 'string' ? d.preset : '',
+      kind: d.kind === 'frame' || d.kind === 'drawn' ? d.kind : 'preset', preset: typeof d.preset === 'string' ? d.preset : '',
       frame: FRAME_KEYS.includes(d.frame as FrameKey) ? (d.frame as FrameKey) : 'circle',
       uploadKey: typeof d.uploadKey === 'string' && UPLOAD_KEY.test(d.uploadKey) ? d.uploadKey : '',
       name: typeof d.name === 'string' ? d.name : '', body: typeof d.body === 'string' ? d.body : '',
@@ -61,6 +59,7 @@ function DecorateFor() {
   // Frame photo: the decoded photo, how it sits in the frame, and the encoded result. None survive a reload (the draft keeps text only).
   const [photo, setPhoto] = useState<ImageBitmap | null>(null)
   const [fit, setFit] = useState<Fit>(START_FIT)
+  const [art, setArt] = useState<Art>(START_ART) // the drawing, same: gone after a reload
   const [blob, setBlob] = useState<Blob | null>(null)
   const [previewUrl, setPreviewUrl] = useState('')
   const photoRef = useRef<ImageBitmap | null>(null)
@@ -73,7 +72,9 @@ function DecorateFor() {
   }, [blob])
   // Any change to frame, photo or fit makes the encoded image (and its upload) stale.
   const stale0 = () => { setBlob(null); setDraft((d) => (d.uploadKey ? { ...d, uploadKey: '' } : d)) }
-  const chosen = kind === 'frame' ? !!blob : !!preset
+  const uploaded = kind !== 'preset' // frame photos and drawings are made here, then uploaded at send time
+  const own: Step = kind === 'drawn' ? 'draw' : 'frame'
+  const chosen = uploaded ? !!blob : !!preset
 
   const load = useCallback(() => {
     if (!valid) return
@@ -98,27 +99,27 @@ function DecorateFor() {
   const letterOk = !nameCheck.error && bodyOk
   // A reload keeps the history state but not the position: never land on a step whose input is missing.
   const step: Step =
-    kind === 'frame' && (wanted === 'frame' || (!!wanted && !blob)) ? 'frame'
+    uploaded && (wanted === own || (!!wanted && !blob)) ? own
       : !chosen ? 'pick' : wanted === 'place' && letterOk ? 'place' : wanted ? 'letter' : 'pick'
   const go = (s: Step) => nav(loc.pathname, { state: { step: s } })
   const back = () => {
     if (loc.key !== 'default') return nav(-1)
-    const prev: Step = step === 'place' ? 'letter' : step === 'letter' && kind === 'frame' ? 'frame' : 'pick'
+    const prev: Step = step === 'place' ? 'letter' : step === 'letter' && uploaded ? own : 'pick'
     nav(loc.pathname, { state: prev === 'pick' ? null : { step: prev }, replace: true })
   }
 
-  // A history step without the input it needs (after a reload) is dropped: preset kind only; a frame kind lands on the frame step.
-  const stale = !chosen && !!wanted && kind !== 'frame'
+  // A history step without the input it needs (after a reload) is dropped: preset kind only; frame and drawn kinds land on their own step.
+  const stale = !chosen && !!wanted && !uploaded
   useEffect(() => { if (stale) nav(loc.pathname, { state: null, replace: true }) }, [stale, nav, loc.pathname])
 
   async function send() {
     if (sendingRef.current || !pos || !tree) return
     sendingRef.current = true
     setSending(true); setError('')
-    const reused = kind === 'frame' && !!draft.uploadKey // this key went through an earlier send call
+    const reused = uploaded && !!draft.uploadKey // this key went through an earlier send call
     try {
       let imageKey = preset
-      if (kind === 'frame') {
+      if (uploaded) {
         imageKey = draft.uploadKey
         if (!imageKey) {
           if (!blob) throw new ApiError('bad_image')
@@ -183,7 +184,7 @@ function DecorateFor() {
         <p className="decorate__lead">트리를 눌러 장식을 놓고, 끌어서 옮겨 보세요.</p>
         <div className="mytree__tree">
           <TreeView shape={tree.shape} color={tree.color} decorations={tree.decorations}
-            placing={{ image_key: kind === 'frame' ? draft.uploadKey || 'frame-preview' : preset, src: kind === 'frame' ? previewUrl : undefined, onPlace: (x, y) => setPos({ x, y }) }} />
+            placing={{ image_key: uploaded ? draft.uploadKey || 'frame-preview' : preset, src: uploaded ? previewUrl : undefined, onPlace: (x, y) => setPos({ x, y }) }} />
         </div>
         {error && <p className="msg" role="alert">{error}</p>}
         <div className="decorate__actions">
@@ -203,6 +204,16 @@ function DecorateFor() {
           photo={photo} onPhoto={(b) => { photoRef.current?.close(); photoRef.current = b; stale0(); setPhoto(b) }}
           fit={fit} onFit={(f) => { stale0(); setFit(f) }}
           ready={!!blob} onReady={setBlob} onNext={() => go('letter')} onBack={back} />
+      </main>
+    )
+  }
+
+  if (step === 'draw') {
+    return (
+      <main className="mytree mytree--msg">
+        {brand}
+        <h1 className="auth__title visit__title">직접 그려요</h1>
+        <DrawPad art={art} onArt={(a) => { stale0(); setArt(a) }} ready={!!blob} onReady={setBlob} onNext={() => go('letter')} onBack={back} />
       </main>
     )
   }
@@ -239,23 +250,11 @@ function DecorateFor() {
     <main className="mytree mytree--msg">
       {brand}
       <h1 className="auth__title visit__title">어떤 장식을 달까요?</h1>
-      <div className="decorate__body">
-        <div className="shapes presets" role="radiogroup" aria-label="장식 종류">
-          {PRESETS.map(([id, label]) => (
-            <label key={id} className="shape">
-              <input type="radio" name="preset" value={id} checked={kind === 'preset' && preset === id} onChange={() => setDraft((d) => ({ ...d, kind: 'preset', preset: id }))} />
-              <Ornament imageKey={id} />
-              {label}
-            </label>
-          ))}
-        </div>
-        <button type="button" className="btn btn--ghost decorate__frame"
-          onClick={() => { setDraft((d) => ({ ...d, kind: 'frame' })); go('frame') }}>틀 고르기</button>
-        <div className="decorate__actions">
-          <Link className="btn btn--ghost" to={`/t/${key}`}>취소</Link>
-          <button className="btn" disabled={kind !== 'preset' || !preset} onClick={() => go('letter')}>다음</button>
-        </div>
-      </div>
+      <KindPick kind={kind} preset={preset} cancelTo={`/t/${key}`}
+        onPreset={(id) => { if (kind !== 'preset') stale0(); setDraft((d) => ({ ...d, kind: 'preset', preset: id })) }}
+        onPhoto={() => { if (kind !== 'frame') stale0(); setDraft((d) => ({ ...d, kind: 'frame' })); go('frame') }}
+        onDraw={() => { if (kind !== 'drawn') stale0(); setDraft((d) => ({ ...d, kind: 'drawn' })); go('draw') }}
+        onNext={() => go('letter')} />
     </main>
   )
 }

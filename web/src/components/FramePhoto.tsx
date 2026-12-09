@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { ApiError } from '../lib/api'
+import FrameThumb from './FrameThumb'
 import { composeFrame, drawFrame, encodeUnderLimit } from '../lib/compose'
 import { messageFor } from '../lib/errors'
 import { FRAME_KEYS, FRAME_LABELS, type FrameKey } from '../lib/frames'
@@ -17,12 +18,6 @@ type Pt = { x: number; y: number }
 const PREVIEW = 384
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y)
 const mid = (a: Pt, b: Pt) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
-
-function Thumb({ k }: { k: FrameKey }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  useEffect(() => { if (ref.current) drawFrame(ref.current, null, START_FIT, k) }, [k])
-  return <canvas ref={ref} width={96} height={96} aria-hidden="true" />
-}
 
 /** Frame choice + photo fitting: drag, pinch or +/- so the photo always covers the frame. Returns the encoded image through onReady. */
 export default function FramePhoto({ frame, onFrame, photo, onPhoto, fit, onFit, ready, onReady, onNext, onBack }: Props) {
@@ -95,7 +90,7 @@ export default function FramePhoto({ frame, onFrame, photo, onPhoto, fit, onFit,
         {FRAME_KEYS.map((k) => (
           <label key={k} className="shape">
             <input type="radio" name="frame" value={k} checked={frame === k} onChange={() => onFrame(k)} />
-            <Thumb k={k} />
+            <FrameThumb k={k} />
             {FRAME_LABELS[k]}
           </label>
         ))}

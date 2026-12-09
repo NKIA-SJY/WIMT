@@ -31,3 +31,39 @@
 @media (min-width: 900px) { .frame__stage { width: 320px; } }
 .frame__tools { width: min(100%, 420px); align-self: center; }
 .frame__tools .btn--ghost, .decorate__frame { background: rgb(253 250 245 / .92); }
+
+/* Step 1: three ways to make an ornament */
+.kind__way { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 10px 16px; border: 2px solid var(--c-ink); border-radius: 16px; background: rgb(253 250 245 / .92); color: var(--c-ink); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; transition: border-color var(--t-fast) var(--ease); }
+.kind__way:hover { border-color: var(--c-primary); }
+.kind__way:focus-visible { outline: 3px solid var(--c-primary); outline-offset: 2px; }
+.kind__way svg { flex: none; }
+.kind__way b { display: block; font-size: 18px; }
+.kind__way small { display: block; font-size: 14px; font-weight: 500; line-height: 1.4; }
+.kind__head { margin: 6px 0 -4px; font-size: 18px; text-shadow: 0 0 6px var(--c-surface), 0 0 2px var(--c-surface); }
+.kind__head small { font-size: 14px; font-weight: 500; }
+
+/* Drawing step */
+.draw__modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(100%, 420px); align-self: center; }
+.draw__modes .btn { display: flex; align-items: center; justify-content: center; min-height: 48px; font-size: 16px; background: rgb(253 250 245 / .92); }
+.draw__modes .btn[aria-pressed="true"], .draw__tool[aria-pressed="true"] { background: var(--c-primary); color: var(--c-on-primary); border-color: var(--c-primary); }
+.draw__stage { align-self: center; width: min(86vw, 52svh, 360px); aspect-ratio: 1; border-radius: 12px; background: rgb(253 250 245 / .55); user-select: none; -webkit-user-select: none; cursor: crosshair; }
+.draw__row { display: flex; justify-content: center; align-items: center; gap: 6px; }
+.draw__tool { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0 10px; border: 2px solid var(--c-ink); border-radius: var(--r-full); background: rgb(253 250 245 / .92); color: var(--c-ink); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+.draw__tool:focus-visible { outline: 3px solid var(--c-primary); outline-offset: 2px; }
+.draw__tool:disabled { opacity: .5; cursor: not-allowed; }
+.draw__tool i { display: block; border-radius: 50%; background: currentColor; }
+.draw__swatch { padding: 0; }
+.draw__swatch span { width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--c-ink); }
+.draw__swatch[aria-pressed="true"] { background: rgb(253 250 245 / .92); box-shadow: 0 0 0 3px var(--c-primary); }
+.draw__label { white-space: nowrap; font-size: 14px; font-weight: 700; padding: 0 4px; text-shadow: 0 0 6px var(--c-surface); }
+.draw__shapes { grid-template-columns: repeat(5, 1fr) 1.6fr; gap: 4px; }
+.draw__shapes .shape { white-space: nowrap; padding: 6px 0 4px; text-align: center; font-size: 13px; line-height: 1.2; }
+.draw__shapes canvas { width: 40px; height: 40px; }
+.draw__pen { display: grid; place-items: center; width: 40px; height: 40px; font-size: 30px; line-height: 1; }
+.draw__hint { margin: 0; text-align: center; font-size: 14px; font-weight: 600; text-shadow: 0 0 6px var(--c-surface), 0 0 2px var(--c-surface); }
+.draw .msg { min-height: 1.5em; margin: 0; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .kind__way { transition: none; } }
+.draw__tool:hover:not(:disabled):not([aria-pressed="true"]) { border-color: var(--c-primary); }
+.draw__modes .btn:focus-visible { outline: 3px solid var(--c-primary); outline-offset: 2px; }
+.draw__tool { transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
+@media (prefers-reduced-motion: reduce) { .draw__tool { transition: none; } }
