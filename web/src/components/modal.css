@@ -1,4 +1,4 @@
-.modal { border: 0; padding: 0; background: var(--c-surface); color: var(--c-ink); border-radius: 20px; width: min(420px, calc(100vw - 2 * var(--gutter))); max-height: 86svh; overflow: auto; overscroll-behavior: contain; }
+.modal { border: 0; padding: 0; background: var(--c-surface); color: var(--c-ink); border-radius: 20px; width: min(420px, calc(100vw - 2 * var(--gutter))); max-height: 86svh; max-height: calc(var(--app-h, 100svh) * .86); overflow: auto; overscroll-behavior: contain; }
 .modal::backdrop { background: rgb(26 26 26 / .45); }
 .modal__body { display: flex; flex-direction: column; gap: 12px; padding: 24px 20px 20px; }
 .modal__title { margin: 0; font: 400 26px/1.2 var(--f-ko-display); color: var(--c-primary); text-wrap: balance; }
